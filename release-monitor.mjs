@@ -274,14 +274,37 @@ export async function liveDeployment(url, fetcher = fetch, timeoutMs = 8000) {
  * Bandingkan manifest approved dengan kondisi lokal dan live.
  * Aturan: tanpa bukti di satu sisi, verdict UNKNOWN/UNREACHABLE — bukan MATCH.
  */
-export function compareDeployments({ approved, local, live }) {
+export function compareDeployments({ approved, local, live, cpanel = null }) {
+  const liveFiles = Array.isArray(cpanel?.evidence?.files) ? cpanel.evidence.files : [];
   if (!approved?.manifest) {
+    // Tanpa manifest approved, satu-satunya perbandingan sah adalah lokal vs bukti berkas live.
+    const localFiles = new Map((local?.fingerprint || []).filter(entry => entry.sha256).map(entry => [entry.path, entry.sha256]));
+    const dimensions = liveFiles
+      .filter(entry => entry.path && entry.sha256 && localFiles.has(entry.path))
+      .map(entry => ({
+        id: `local-live:${entry.path}`,
+        label: `Lokal vs live ${entry.path}`,
+        expected: localFiles.get(entry.path),
+        actual: entry.sha256,
+        verdict: verdict(localFiles.get(entry.path) === entry.sha256 ? 'MATCH' : 'DRIFT'),
+        note: null,
+      }));
+    if (!dimensions.length) {
+      return {
+        updateAvailable: 'UNKNOWN',
+        mismatch: 'UNKNOWN',
+        drift: 'UNKNOWN',
+        detail: 'Tidak ada manifest rilis bertanda approved; perbandingan tidak dapat dilakukan.',
+        dimensions: [],
+      };
+    }
+    const driftVerdict = dimensions.some(entry => entry.verdict === 'DRIFT') ? 'DRIFT' : 'MATCH';
     return {
       updateAvailable: 'UNKNOWN',
-      mismatch: 'UNKNOWN',
-      drift: 'UNKNOWN',
-      detail: 'Tidak ada manifest rilis bertanda approved; perbandingan tidak dapat dilakukan.',
-      dimensions: [],
+      mismatch: driftVerdict,
+      drift: driftVerdict,
+      detail: `Tanpa manifest approved. Perbandingan yang sah hanya lokal vs berkas live (${dimensions.length} berkas allowlist, bukti cPanel). Verdict: ${driftVerdict}.`,
+      dimensions,
     };
   }
   const manifest = approved.manifest;
@@ -297,14 +320,34 @@ export function compareDeployments({ approved, local, live }) {
 
   push('live-version', 'Versi live (header)', manifest.version, live?.verified ? live.version : null, live?.verified && live?.version ? (manifest.version === live.version ? 'MATCH' : 'DRIFT') : (live?.status === 'unreachable' ? 'UNREACHABLE' : 'UNKNOWN'), live?.verified ? null : 'Hosting tidak melaporkan versi; identitas release live UNVERIFIED.');
 
+  // Bukti berkas live dari adapter cPanel: hash per berkas allowlist.
+  if (liveFiles.length) {
+    const manifestFiles = new Map((manifest.files || []).filter(entry => entry.sha256).map(entry => [entry.path, entry.sha256]));
+    liveFiles.forEach(entry => {
+      if (!entry?.path || !entry?.sha256 || !RELEASE_FILES.includes(entry.path)) return;
+      const expected = manifestFiles.get(entry.path) || null;
+      push(
+        `live-file:${entry.path}`,
+        `Berkas live ${entry.path}`,
+        expected,
+        entry.sha256,
+        expected ? (expected === entry.sha256 ? 'MATCH' : 'DRIFT') : 'UNKNOWN',
+        expected ? null : 'Manifest approved tidak memuat hash berkas ini.',
+      );
+    });
+  }
+
   const considered = dimensions.filter(entry => entry.verdict === 'MATCH' || entry.verdict === 'DRIFT');
-  const localMatch = considered.filter(entry => entry.id !== 'live-version');
+  const localMatch = considered.filter(entry => !entry.id.startsWith('live-'));
   const localDrift = localMatch.some(entry => entry.verdict === 'DRIFT');
 
   const updateAvailable = localMatch.length === 0 ? 'UNKNOWN' : (localDrift ? 'DRIFT' : 'MATCH');
   const mismatch = dimensions.some(entry => entry.verdict === 'DRIFT') ? 'DRIFT' : (considered.length === 0 ? 'UNKNOWN' : 'MATCH');
-  const liveVerified = Boolean(live?.verified);
-  const drift = !liveVerified ? 'UNKNOWN' : (dimensions.find(entry => entry.id === 'live-version')?.verdict ?? 'UNKNOWN');
+  const liveConsidered = considered.filter(entry => entry.id.startsWith('live-'));
+  const liveVerified = Boolean(live?.verified) || liveFiles.length > 0;
+  const drift = liveConsidered.length === 0
+    ? 'UNKNOWN'
+    : (liveConsidered.some(entry => entry.verdict === 'DRIFT') ? 'DRIFT' : 'MATCH');
 
   return {
     updateAvailable,
@@ -312,7 +355,9 @@ export function compareDeployments({ approved, local, live }) {
     drift,
     detail: localDrift
       ? 'Build lokal berbeda dari manifest rilis approved. Periksa sebelum deploy.'
-      : (liveVerified ? 'Manifest, build lokal, dan versi live dibandingkan dengan bukti header.' : 'Build lokal cocok dengan manifest, tetapi versi live belum terbukti (tanpa header atau konektor). Status live UNVERIFIED.'),
+      : (liveVerified
+        ? `Manifest, build lokal, dan bukti live dibandingkan. ${live?.verified ? 'Header versi tersedia.' : 'Header versi tidak ada; bukti live berasal dari hash berkas cPanel.'}`
+        : 'Build lokal cocok dengan manifest, tetapi versi live belum terbukti (tanpa header atau konektor). Status live UNVERIFIED.'),
     dimensions,
   };
 }
@@ -375,11 +420,22 @@ export function fileCpanelEvidenceProvider(observationPath, { maxAgeMinutes = 30
       evidence: {
         observedAt: observedAt.toISOString(),
         source: typeof raw.source === 'string' ? raw.source : null,
+        host: typeof raw.host === 'string' ? raw.host : null,
         docroot: typeof raw.docroot === 'string' ? raw.docroot : null,
         version: typeof raw.version === 'string' ? raw.version : null,
         build: typeof raw.build === 'string' ? raw.build : null,
         releaseId: typeof raw.releaseId === 'string' ? raw.releaseId : null,
         identityVerified: raw.identityVerified === true,
+        files: Array.isArray(raw.files)
+          ? raw.files
+            .filter(entry => entry && typeof entry.path === 'string' && RELEASE_FILES.includes(entry.path))
+            .map(entry => ({
+              path: entry.path,
+              sha256: typeof entry.sha256 === 'string' && /^[0-9a-f]{64}$/.test(entry.sha256) ? entry.sha256 : null,
+              bytes: Number.isInteger(entry.bytes) ? entry.bytes : null,
+            }))
+            .filter(entry => entry.sha256)
+          : [],
         fresh,
         ageMinutes: Math.round(ageMinutes),
       },
@@ -437,7 +493,7 @@ export async function buildReleaseReport({
   }
 
   const cpanel = await collectCpanelEvidence(cpanelProvider);
-  const comparison = compareDeployments({ approved: approved.release, local, live });
+  const comparison = compareDeployments({ approved: approved.release, local, live, cpanel });
 
   const report = {
     checkedAt,

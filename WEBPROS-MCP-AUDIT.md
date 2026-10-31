@@ -85,6 +85,30 @@ Uji pembanding dari mesin lokal:
 Artinya host hidup dan dapat di-resolve dari publik. Kegagalan resolusi terjadi di sisi
 WebPros (registrasi/pemetaan server), bukan di jaringan lokal.
 
+### 3.1 Alias `admin.websitesekolah1.my.id` terbukti mesin dan akun yang sama
+
+Login cPanel lewat `https://admin.websitesekolah1.my.id:2083` berhasil dengan akun yang
+sama (`sma1nguntoronadi`), dan UAPI dari host itu mengembalikan:
+
+| Uji | Hasil |
+|---|---|
+| `DomainInfo/primary_domain` | `smanegeri1nguntoronadi.sch.id` |
+| `DomainInfo/list_domains` | subdomain `perpus.smanegeri1nguntoronadi.sch.id` |
+| `DomainLookup/getdocroot` | `/home/sma1nguntoronadi/public_html/perpus.smanegeri1nguntoronadi.sch.id/public` |
+| `Fileman/get_file_content` `config/version.php` | 1671 byte, `sha256 44c067f3…4242ee` |
+| `Fileman/get_file_information` `release-manifest.json` | tidak ada ("not available") |
+
+Kesimpulan: nama host yang didaftarkan **valid dan mengarah ke server yang benar**. Karena
+itu galat "could not be resolved" adalah kegagalan di sisi WebPros (resolver/registrasi),
+bukan salah alamat yang bisa diperbaiki dari repo. Pesan galat menulis host **beserta port**
+(`admin.websitesekolah1.my.id:2083`) sebagai "host name", yang mengindikasikan port ikut
+diumpankan ke resolver DNS.
+
+Sementara MCP belum bisa dipakai, bukti live diambil lewat sesi cPanel read-only
+(`Fileman/get_file_content`) dan ditulis ke `release-cpanel-observation.json` sebagai hash
+per berkas. Jalur ini read-only, tidak menyimpan kredensial di repo, dan dipakai Release
+Monitor untuk perbandingan lokal vs live.
+
 ---
 
 ## 4. Kapabilitas baca yang tersedia (untuk Release Monitor)
@@ -141,12 +165,13 @@ Berkas adapter divalidasi: field bernama rahasia ditolak, timestamp wajib, dan
 
 ## 7. Blocker aktual
 
-1. **Pemetaan host WebPros salah.** Server terdaftar `admin.websitesekolah1.my.id:2083`
-   tidak dapat di-resolve oleh backend WebPros, sehingga seluruh pembacaan UAPI gagal.
-   Perbaikan harus dilakukan di WebPros Dashboard (akun pemilik server), bukan di repo ini.
-2. **WebPros Dashboard memerlukan login email + password.** Vault Hermes hanya menyimpan
-   kredensial cPanel (`sma1nguntoronadi`), bukan akun WebPros Dashboard. Tanpa itu,
-   perubahan alamat server tidak dapat dilakukan dari sini.
+1. **Pemetaan/resolusi host di sisi WebPros gagal.** Server terdaftar
+   `admin.websitesekolah1.my.id:2083`; host terbukti hidup, valid TLS, dan mengarah ke akun
+   yang benar (§3.1), tetapi backend WebPros tetap menjawab "could not be resolved".
+   Perbaikan ada di sisi WebPros (re-registrasi server / dukungan WebPros), bukan di repo.
+2. **WebPros Dashboard memerlukan login email + password.** Vault Hermes menyimpan login
+   cPanel (`sma1nguntoronadi`) untuk host tersebut, bukan akun WebPros Dashboard. Tanpa itu
+   entri server tidak dapat diedit/didaftarkan ulang dari sini.
 3. **Identitas rilis live belum terbukti.** HTTP live tidak mengirim `X-CELMS-Version`,
    `X-CELMS-Build`, atau `X-CELMS-Release`, dan tidak ada manifest terpasang di docroot
    yang dapat dibaca. Status: **UNVERIFIED**.

@@ -90,8 +90,8 @@ dan cache 60 detik. Tidak ada polling yang menyamar sebagai pemantauan.
 
 | Berkas | Isi |
 |---|---|
-| `release-monitor.mjs` | pembacaan manifest, build lokal, header live, adapter cPanel, komparasi, kesegaran, cache |
-| `release-monitor.test.mjs` | 21 test unit |
+| `release-monitor.mjs` | pembacaan manifest, build lokal, header live, adapter cPanel (termasuk hash berkas), komparasi, kesegaran, cache |
+| `release-monitor.test.mjs` | 24 test unit |
 | `release-api.test.mjs` | 4 test endpoint (HTTP nyata, loopback, port acak) |
 | `make-release-manifest.mjs` | pembuat manifest: hash artefak + berkas allowlist, versi dari teks, commit hanya bila dibuktikan |
 | `release-cpanel-observation.json` | snapshot dokumen/domain/docroot dari sesi cPanel read-only |
@@ -123,21 +123,38 @@ Manifest hanya mencatat apa yang dapat dibuktikan. Field yang tidak terbukti dib
 
 ## 7. Hasil nyata saat ini
 
-Keluaran `GET /api/release-monitor` pada 31 Okt 2026 21.33 WIB:
+Keluaran `GET /api/release-monitor` pada 31 Okt 2026 22.19 WIB:
 
 | Panel | Nilai aktual |
 |---|---|
 | Latest approved release | `UNKNOWN` — manifest ada, tidak ada yang `approved: true` |
 | Local deployed version | `v1.1 build 1000 · 38d3520` (tree bersih) |
 | Live deployed version | `UNVERIFIED` — hosting tidak mengirim header versi |
-| Update available | `UNKNOWN` |
-| Release mismatch | `UNKNOWN` |
-| Deployment drift | `UNKNOWN` |
-| Last successful check | `31 Okt 2026, 21.33 · fresh` |
-| Connection / error status | `OK · live HTTP 200 · cPanel blocked` |
+| Update available | `UNKNOWN` — butuh baseline approved |
+| Release mismatch | `DRIFT` — 1 dari 5 berkas allowlist berbeda |
+| Deployment drift | `DRIFT` — `routes/web.php` live `b25a4ea1…` vs lokal `326d3d62…` |
+| Last successful check | `31 Okt 2026, 22.19 · fresh` |
+| Connection / error status | `OK · live HTTP 200 · cPanel present` |
 
-`cPanel blocked` karena snapshot observasi berumur > 30 menit dan pembacaan langsung
-melalui MCP gagal. Panel menyatakan itu, bukan menyembunyikannya.
+Perbandingan lokal vs live (bukti hash berkas dari sesi cPanel read-only):
+
+| Berkas | Lokal | Live | Verdict |
+|---|---|---|---|
+| `composer.json` | `f918b6e5…` | `f918b6e5…` | MATCH |
+| `composer.lock` | `52b2d020…` | `52b2d020…` | MATCH |
+| `config/version.php` | `44c067f3…` | `44c067f3…` | MATCH |
+| `public/index.php` | `e620ff0f…` | `e620ff0f…` | MATCH |
+| `routes/web.php` | `326d3d62…` | `b25a4ea1…` | **DRIFT** |
+
+Karena belum ada rilis approved, monitor menjalankan satu-satunya perbandingan yang sah:
+lokal vs bukti berkas live. `update available` tetap `UNKNOWN` sampai ada baseline
+approved — itu keputusan approval, bukan hasil pengukuran.
+
+## 7.1 Catatan penting tentang "Update available"
+
+`release-mismatch` dan `deployment-drift` **bukan** proksi "update tersedia". Dua field
+pertama mengukur kesamaan berkas yang bisa dibuktikan; yang ketiga butuh rilis resmi.
+Mencampur keduanya akan membuat panel berbohong saat tidak ada rilis approved.
 
 ---
 

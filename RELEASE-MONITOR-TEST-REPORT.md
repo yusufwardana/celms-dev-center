@@ -12,7 +12,7 @@ Perintah: `node --test *.test.mjs` di `D:/Project/celms-dev-center`
 
 | Berkas | Jumlah test | Hasil |
 |---|---|---|
-| `release-monitor.test.mjs` | 21 | lulus |
+| `release-monitor.test.mjs` | 24 | lulus |
 | `release-api.test.mjs` | 4 | lulus |
 | `drift.test.mjs` | 5 | lulus |
 | `history.test.mjs` | 3 | lulus |
@@ -28,17 +28,16 @@ Perintah: `node --test *.test.mjs` di `D:/Project/celms-dev-center`
 | `settings.test.mjs` | 2 | lulus |
 | `sync-observation.test.mjs` | 6 | lulus |
 | `versions.test.mjs` | 5 | lulus |
-| **Total** | **82** | **82 pass · 0 fail** |
+| **Total** | **85** | **85 pass · 0 fail** |
 
 Keluaran ringkas:
 
 ```
-ℹ tests 82
-ℹ pass 82
+ℹ tests 85
+ℹ pass 85
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
-ℹ duration_ms 2589.0937
 ```
 
 ---
@@ -67,6 +66,9 @@ Keluaran ringkas:
 | Kesegaran dari waktu | `fresh`/`stale`/`unknown` untuk timestamp masa depan | lulus |
 | Cache TTL | provider tidak dipanggil dua kali dalam 60 detik | lulus |
 | Build lokal nyata dari disk | versi, build, fingerprint terbaca | lulus |
+| Tanpa manifest approved, berkas live = lokal | drift/mismatch `MATCH`, `updateAvailable` tetap `UNKNOWN` | lulus |
+| Tanpa manifest approved, berkas live berbeda | drift/mismatch `DRIFT` | lulus |
+| Berkas live di luar allowlist (`.env`) | diabaikan provider, tidak masuk evidence | lulus |
 
 ### 2.1 Test endpoint (server HTTP nyata, port acak)
 

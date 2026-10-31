@@ -1,13 +1,23 @@
 {
-  "observedAt": "2026-10-31T21:00:00+07:00",
-  "source": "cPanel session read-only · UAPI DomainInfo + DomainLookup · bukan MCP WebPros",
+  "observedAt": "2026-10-31T22:15:00+07:00",
+  "source": "cPanel session read-only · UAPI Fileman + DomainInfo + DomainLookup · bukan MCP WebPros",
+  "host": "https://admin.websitesekolah1.my.id:2083",
   "account": "sma1nguntoronadi",
   "primaryDomain": "smanegeri1nguntoronadi.sch.id",
   "subdomain": "perpus.smanegeri1nguntoronadi.sch.id",
   "docroot": "/home/sma1nguntoronadi/public_html/perpus.smanegeri1nguntoronadi.sch.id/public",
+  "appRoot": "/home/sma1nguntoronadi/public_html/perpus.smanegeri1nguntoronadi.sch.id",
   "version": "1.1",
   "build": "1000",
   "releaseId": null,
   "identityVerified": false,
-  "note": "Versi berasal dari default config/version.php yang dibaca pada 27 Okt lewat sesi cPanel; tidak ada header X-CELMS-Version di HTTP live. Identitas rilis live tetap UNVERIFIED."
+  "releaseManifestPresent": false,
+  "files": [
+    { "path": "composer.json", "bytes": 3055, "sha256": "f918b6e5e345bd61f3ae1f9617517b939e27c5fcbfb6a8758f4d50d7b884c792" },
+    { "path": "composer.lock", "bytes": 348045, "sha256": "52b2d02024268e4c68ef3016f83b14ea319cd1ca0d5fd1ce1b6c9ccce5402b5b" },
+    { "path": "config/version.php", "bytes": 1671, "sha256": "44c067f37df9f6a0d5190c582165d62d19b2e7a9b648fc0cae3a54f19c9c42ee" },
+    { "path": "public/index.php", "bytes": 563, "sha256": "e620ff0f53d6b47b5fbcd8b0df3ee03af26bf5b012c99d98dd77d70f2bb13b74" },
+    { "path": "routes/web.php", "bytes": 5781, "sha256": "b25a4ea1c060a6274dda756c7db1b0961836b6ccde1d481a39a14b13f3edc235" }
+  ],
+  "note": "Hash dibaca langsung dari berkas live lewat UAPI Fileman pada 31 Okt 2026 23.15 WIB. release-manifest.json tidak ada di app root, sehingga identitas rilis live tetap UNVERIFIED; yang terbukti hanya kesamaan per-berkas."
 }

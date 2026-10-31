@@ -304,3 +304,49 @@ test('observasi cPanel tidak ada menjadi blocked dengan alasan jelas', async () 
     assert.match(result.detail, /belum ada observasi/i);
   } finally { ws.cleanup(); }
 });
+
+test('tanpa manifest approved: lokal vs berkas live yang sama menjadi MATCH', () => {
+  const hash = sha(VERSION_PHP);
+  const result = compareDeployments({
+    approved: null,
+    local: { fingerprint: [{ path: 'config/version.php', sha256: hash }] },
+    live: { verified: false, status: 'present' },
+    cpanel: { status: 'present', evidence: { files: [{ path: 'config/version.php', sha256: hash }] } },
+  });
+  assert.equal(result.drift, 'MATCH');
+  assert.equal(result.mismatch, 'MATCH');
+  assert.equal(result.updateAvailable, 'UNKNOWN');
+  assert.equal(result.dimensions.length, 1);
+  assert.match(result.detail, /tanpa manifest approved/i);
+});
+
+test('tanpa manifest approved: berkas live berbeda menjadi DRIFT', () => {
+  const result = compareDeployments({
+    approved: null,
+    local: { fingerprint: [{ path: 'composer.json', sha256: sha('local') }] },
+    live: { verified: false },
+    cpanel: { status: 'present', evidence: { files: [{ path: 'composer.json', sha256: sha('live') }] } },
+  });
+  assert.equal(result.drift, 'DRIFT');
+  assert.equal(result.dimensions[0].verdict, 'DRIFT');
+});
+
+test('berkas live di luar allowlist diabaikan oleh provider', async () => {
+  const ws = workspace();
+  try {
+    const target = path.join(ws.root, 'cpanel-files.json');
+    writeFile(target, JSON.stringify({
+      observedAt: '2026-10-31T11:55:00.000Z',
+      source: 'manual',
+      files: [
+        { path: 'config/version.php', sha256: sha(VERSION_PHP) },
+        { path: '.env', sha256: sha('secret') },
+      ],
+    }));
+    const provider = fileCpanelEvidenceProvider(target, { now: () => new Date('2026-10-31T12:00:00.000Z') });
+    const result = await provider();
+    assert.equal(result.status, 'present');
+    assert.equal(result.evidence.files.length, 1);
+    assert.equal(result.evidence.files[0].path, 'config/version.php');
+  } finally { ws.cleanup(); }
+});
