@@ -45,13 +45,22 @@ Catatan: commit workspace (`38d3520`) bukan identitas rilis. Repo lokal punya ri
 
 | Bukti | Nilai |
 |---|---|
-| Snapshot | `2026-10-31T16:24:15Z`, koneksi OK, FRESH |
+| Snapshot | `2026-10-31T16:36:12Z`, koneksi OK, FRESH |
 | Metode | UAPI read-only `DomainInfo::list_domains` + `Fileman::get_file_content` ×5 |
-| Fingerprint vs rilis `20261020-173849` | **0/5 cocok** |
-| Ukuran `composer.json` live | 607 byte (rilis: 3055 byte) |
-| Verdict | **UNVERIFIED** — tidak ada kandidat rilis yang cocok; identitas deployment live tidak terbukti |
+| App root | `/home/sma1nguntoronadi/public_html/perpus.smanegeri1nguntoronadi.sch.id` (level `composer.json`) |
+| Fingerprint vs rilis `20261020-173849` | **3/5 cocok** (`config/version.php`, `public/index.php`, `routes/web.php`) |
+| Berkas berbeda | `composer.json`, `composer.lock` |
+| Verdict | **UNVERIFIED** — 3/5 sampled, rilis juga belum approved |
 
-Temuan penting: aplikasi di app root yang diperiksa **bukan** build rilis CELMS `1.1`. Ini bukan drift kecil; ini deployment yang berbeda (kemungkinan aplikasi perpustakaan pada subdomain tersebut). Karena itu `fileDrift = DRIFT` terhadap kandidat, tetapi `mismatch` tetap `UNKNOWN` — membandingkan dua aplikasi berbeda bukan bukti release mismatch.
+Perbandingan live vs produksi lokal: **4/5 sama**. Satu-satunya perbedaan adalah `routes/web.php`:
+live `b25a4ea1…` (sama dengan rilis) sedangkan lokal `326d3d62…` (berbeda dari rilis maupun live).
+Jadi drift `routes/web.php` ada di **salinan lokal**, bukan di hosting live.
+
+### Koreksi pasca-audit (WAJIB dibaca)
+
+Audit sebelumnya melaporkan live "0/5 cocok, composer.json 607 byte, aplikasi berbeda". Itu **salah** dan berasal dari bug collector: `Fileman::get_file_content` mengembalikan **teks biasa**, tetapi collector men-decode base64 → hash dihitung dari byte sampah (607 = hasil decode 3055 karakter). Setelah decoder diperbaiki (teks apa adanya; base64 hanya bila payload benar-benar round-trip), ukuran berkas live sama dengan aslinya (`composer.json` 3055 B, `config/version.php` 1671 B) dan hasilnya 3/5 cocok dengan rilis.
+
+Kesalahan kedua: `CELMS_CPANEL_APP_ROOT` sempat menunjuk `…/public` (tidak ada `composer.json` di sana). Root yang benar adalah direktori induk yang memuat `artisan` + `composer.json`.
 
 ## 5. Snapshot historis INVALID
 

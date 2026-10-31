@@ -53,9 +53,19 @@ Rincian: 109 test V1 (Release Monitor + gate + refresh + collector + server/API/
 |---|---|---|
 | Rilis tersedia (approved) | **UNKNOWN** | tidak ada rilis yang memenuhi syarat approval |
 | Produksi lokal | **UNVERIFIED** | 2/5 berkas cocok, commit build rilis tidak tercatat |
-| Hosting live | **UNVERIFIED** | 0/5 berkas cocok; aplikasi di app root bukan build rilis CELMS 1.1 |
+| Hosting live | **UNVERIFIED** | 3/5 berkas cocok dengan rilis `20261020-173849` (sampled-file), rilis belum approved |
 | Update lokal / live | **UNKNOWN** | tidak ada rilis approved sebagai pembanding |
 | Release mismatch | **UNKNOWN** | butuh dua identitas VERIFIED |
+
+## 4b. Koreksi pasca-audit (bug collector)
+
+Laporan sebelumnya menyebut live `0/5` dan `composer.json` 607 byte. Penyebabnya bug: cPanel `Fileman::get_file_content` mengembalikan teks biasa, tetapi collector men-decode base64 sehingga hash dihitung dari byte salah. Perbaikan:
+
+- `decodeFileContent()`: teks dipakai apa adanya; base64 hanya di-decode bila payload bebas whitespace, panjang kelipatan 4, dan round-trip-nya identik.
+- `CELMS_CPANEL_APP_ROOT` harus direktori yang memuat `composer.json` (bukan `…/public`).
+- 4 test baru di `cpanel-collector.test.mjs` mengunci perilaku ini (teks, base64 teks, base64 biner, PHP dengan newline).
+
+Hasil setelah perbaikan: live 3/5 cocok dengan rilis, 4/5 sama dengan produksi lokal; `routes/web.php` live sama dengan rilis sedangkan lokal berbeda → drift ada di salinan lokal.
 
 ## 5. Blocker yang butuh keputusan founder (tidak dikerjakan)
 

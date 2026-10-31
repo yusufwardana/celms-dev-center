@@ -22,6 +22,26 @@ export const COLLECTOR_FILES = [
   'routes/web.php',
 ];
 
+
+/**
+ * cPanel Fileman mengembalikan isi berkas sebagai teks (bukan base64) untuk berkas teks.
+ * Decoder ini memakai teks apa adanya dan hanya men-decode base64 bila isinya memang base64
+ * (mis. berkas biner yang di-encode), supaya hash tidak dihitung dari byte yang salah.
+ */
+export function decodeFileContent(content) {
+  const raw = Buffer.from(content, 'utf8');
+  // Berkas teks normal memuat karakter struktur (baris baru, spasi, { } " ;) sehingga bukan base64.
+  const noWhitespace = !/\s/.test(content);
+  const isBase64Shape = noWhitespace && content.length >= 32 && content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(content);
+  if (!isBase64Shape) return { buffer: raw, encoding: 'utf8' };
+  const decoded = Buffer.from(content, 'base64');
+  // Round-trip check: hanya payload base64 yang benar-benar round-trip yang di-decode.
+  if (decoded.length && decoded.toString('base64').replace(/=+$/, '') === content.replace(/=+$/, '')) {
+    return { buffer: decoded, encoding: 'base64' };
+  }
+  return { buffer: raw, encoding: 'utf8' };
+}
+
 export const DEFAULT_TIMEOUT_MS = 8000;
 
 function sha256(buffer) {
@@ -137,8 +157,8 @@ export async function collectCpanelSnapshot({
     if (!result.ok) return result;
     const content = result.data?.content;
     if (typeof content !== 'string') return failure('http_error', `Isi ${path} tidak dikembalikan.`);
-    const buffer = Buffer.from(content, 'base64');
-    files_.push({ path, bytes: buffer.length, sha256: sha256(buffer) });
+    const { buffer, encoding } = decodeFileContent(content);
+    files_.push({ path, bytes: buffer.length, sha256: sha256(buffer), encoding });
   }
 
   return {
