@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "release_id": "20261020-173849",
+  "decision": "DEFERRED",
+  "decided_by": "Yusuf Wardana — Founder COSMICLABS",
+  "decided_at": "2026-10-31T17:10:00Z",
+  "reason": "Provenance audit verdict PARTIAL: checksum artefak terverifikasi, tetapi commit sumber build tidak dapat dibuktikan (2/5 berkas sampel tidak ada di riwayat git repo celms-prod). Founder menunda approval sampai ada sumber bukti baru, dan melarang pencarian commit historis tanpa bukti baru.",
+  "constraints": [
+    "founder_decision.decision pada approval record HARUS tetap null",
+    "tidak ada zip/tag/nama folder yang boleh diperlakukan sebagai approved",
+    "release historis diklasifikasikan historical release candidate"
+  ],
+  "evidence_refs": [
+    "RELEASE-PROVENANCE-AUDIT.md",
+    "docs/approvals/releases/20261020-173849.json",
+    "release-snapshot-invalidations.json"
+  ]
+}

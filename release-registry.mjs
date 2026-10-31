@@ -108,6 +108,9 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true, approv
       artifact: { status: 'missing', reason: 'manifest rilis tidak ada atau tidak valid' },
       fileManifest: { status: 'missing', checked: 0, matched: 0, mismatches: [] },
       approval: { status: APPROVAL.UNVERIFIED, approvedAt: null, approvedBy: null },
+      classification: 'UNKNOWN',
+      commitOrigin: 'UNVERIFIED',
+      deferral: null,
       channel: REGISTRY_CHANNEL_UNKNOWN,
       compatibility: null,
       reasons: [entry.reason || 'manifest rilis tidak ada'],
@@ -116,6 +119,13 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true, approv
 
   const recordApproved = approvalRecord?.approved === true;
   const approved = recordApproved;
+  const deferral = approvalRecord?.record?.deferral ?? null;
+  const commitOrigin = approvalRecord?.record?.commit_origin === 'VERIFIED' && manifest.commit ? 'VERIFIED' : 'UNVERIFIED';
+  const classification = approved
+    ? 'APPROVED_RELEASE'
+    : deferral?.decision === 'DEFERRED'
+      ? 'HISTORICAL_RELEASE_CANDIDATE'
+      : 'UNAPPROVED';
   if (!approved) {
     if (approvalRecord?.status === 'missing') reasons.push('belum ada approval record; status approval tidak dapat diklaim');
     else if (approvalRecord?.decision?.decision === 'REJECTED') reasons.push('founder menolak rilis ini pada approval record');
@@ -139,6 +149,9 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true, approv
     buildTimestampSource: manifest.releaseDate ? 'manifest.release_date' : null,
     artifact,
     fileManifest,
+    classification,
+    commitOrigin,
+    deferral,
     approval: {
       status: approved ? APPROVAL.APPROVED : APPROVAL.UNVERIFIED,
       approvedAt: recordApproved ? approvalRecord.decision.decided_at : null,

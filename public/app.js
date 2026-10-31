@@ -691,7 +691,10 @@ async function loadIdentity() {
     const c = identity.comparison || {};
     const available = identity.registry?.latestApproved;
     const candidate = c.live?.candidate;
+    const historical = (identity.registry?.releases || [])[0] ?? null;
     const table = [
+      ['Rilis historis (kandidat)', historical ? `${historical.releaseId} · v${fmt(historical.semver)} build ${fmt(historical.build)}` : 'tidak ada', historical?.classification === 'HISTORICAL_RELEASE_CANDIDATE' ? 'DEFERRED' : fmt(historical?.classification, 'UNKNOWN'), historical?.deferral ? `${historical.deferral.decision} ${when(historical.deferral.decided_at)} · ${fmt(historical.deferral.reason)}` : 'tanpa penundaan tercatat'],
+      ['Commit origin rilis', fmt(historical?.commit), historical?.commitOrigin === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED', historical?.commitOrigin === 'VERIFIED' ? 'commit tercatat dan terverifikasi' : 'commit tidak dapat dibuktikan dari riwayat repo'],
       ['Versi tersedia (approved)', available?.version ? `v${available.version} · ${available.releaseId}` : 'tidak ada rilis approved', available?.version ? 'VERIFIED' : 'UNKNOWN', available?.version ? `disetujui ${when(available.approvedAt)}` : 'tidak ada bukti approval di registry'],
       ['Terpasang di produksi lokal', c.local?.version ? `v${c.local.version} build ${fmt(c.local.build)}` : 'tidak terbaca', c.local?.identity, `commit ${fmt(c.local?.commit)} · ${fmt(c.local?.confidence)} · ${fmt(c.local?.reason)}`],
       ['Berjalan di hosting live', `snapshot ${when(c.live?.observedAt)}`, c.live?.identity, fmt(c.live?.reason, 'tanpa keterangan')],
@@ -705,7 +708,7 @@ async function loadIdentity() {
     ];
     rows.innerHTML = table.map(([question, answer, status, evidence]) => `<tr><td>${question}</td><td>${answer}</td><td>${badge(status)}</td><td>${evidence}</td></tr>`).join('');
     document.getElementById('identity-checked-at').textContent = `Diperiksa ${when(identity.checkedAt)}`;
-    document.getElementById('identity-detail').textContent = `Registry: ${identity.registry?.counts?.total ?? 0} rilis · ${identity.registry?.counts?.approved ?? 0} approved · ${identity.registry?.counts?.unverified ?? 0} unverified. Snapshot invalid: ${identity.invalidations}. Read-only, tanpa upload manifest.`;
+    document.getElementById('identity-detail').textContent = `Registry: ${identity.registry?.counts?.total ?? 0} rilis · ${identity.registry?.counts?.approved ?? 0} approved · ${identity.registry?.counts?.unverified ?? 0} unverified · ${historical?.classification === 'HISTORICAL_RELEASE_CANDIDATE' ? 'release historis = kandidat, bukan approved' : 'tanpa kandidat historis'}. Snapshot invalid: ${identity.invalidations}. Read-only, tanpa upload manifest.`;
   } catch (error) {
     rows.innerHTML = `<tr><td colspan="4">Gagal membaca identitas rilis: ${fmt(error.message, 'kesalahan tidak diketahui')}</td></tr>`;
   }

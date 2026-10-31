@@ -93,3 +93,18 @@ PROVENANCE: PARTIAL
 ```
 
 Tidak ada deployment, tidak ada penulisan ke produksi/hosting, tidak ada approval otomatis. Berhenti pada approval gate founder.
+
+## 10. Penutupan audit (keputusan founder)
+
+Audit ditutup. `founder_decision.decision` tetap **null**; alasan penundaan dicatat terpisah.
+
+| Item | Nilai |
+|---|---|
+| Status rilis | `HISTORICAL_RELEASE_CANDIDATE` |
+| Commit origin | `UNVERIFIED` |
+| Keputusan | `DEFERRED` (`docs/approvals/deferrals/20261020-173849.json`) |
+| Checksum ZIP | tetap `a6b3629e…cbe8`, 39 916 623 byte — bukti tidak diubah |
+| latestApproved | tetap kosong; rilis historis tidak pernah otomatis jadi approved |
+| Pencarian commit historis | dihentikan sampai ada sumber bukti baru |
+
+Larangan yang tetap berlaku: tidak ada deployment, tidak ada approval otomatis, tidak ada perubahan `celms-prod` atau hosting live.

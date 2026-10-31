@@ -17,9 +17,18 @@
     },
     "commit_evidence": {
       "proven_commit": null,
-      "candidate_commits": ["a400867"],
-      "matching_files": ["config/version.php", "public/index.php", "routes/web.php"],
-      "missing_from_history": ["composer.json", "composer.lock"],
+      "candidate_commits": [
+        "a400867"
+      ],
+      "matching_files": [
+        "config/version.php",
+        "public/index.php",
+        "routes/web.php"
+      ],
+      "missing_from_history": [
+        "composer.json",
+        "composer.lock"
+      ],
       "conclusion": "ZIP tidak dapat diikat ke satu commit: 3/5 berkas cocok dengan commit awal a400867, 2/5 berkas tidak pernah ada di riwayat git repo celms-prod."
     },
     "sampling": {
@@ -33,6 +42,14 @@
     "decision": null,
     "decided_by": null,
     "decided_at": null,
-    "note": "BELUM ADA KEPUTUSAN. Status approval tidak boleh diisi otomatis. Founder memutuskan setelah membaca RELEASE-PROVENANCE-AUDIT.md."
+    "note": "DITUNDA (DEFERRED) oleh founder. Nilai harus tetap null; alasan penundaan dicatat di audit trail terpisah."
+  },
+  "status": "HISTORICAL_RELEASE_CANDIDATE",
+  "commit_origin": "UNVERIFIED",
+  "deferral": {
+    "decision": "DEFERRED",
+    "decided_at": "2026-10-31T17:10:00Z",
+    "decided_by": "Yusuf Wardana \u2014 Founder COSMICLABS",
+    "trail": "docs/approvals/deferrals/20261020-173849.json"
   }
 }
