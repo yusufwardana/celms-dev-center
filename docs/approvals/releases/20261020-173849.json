@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "release_id": "20261020-173849",
+  "metadata_verified": {
+    "artifact": {
+      "name": "celms-cpanel-install-20261020.zip",
+      "bytes": 39916623,
+      "sha256": "a6b3629e315566a1f356db288a136892bc859b903634b20a8f91e9d0a196cbe8",
+      "checksum": "verified",
+      "verified_by": "recompute sha256 dari disk, 2026-10-31"
+    },
+    "file_manifest": {
+      "status": "verified",
+      "matched": 5,
+      "expected": 5,
+      "basis": "hash application/<path> dibandingkan manifest rilis"
+    },
+    "commit_evidence": {
+      "proven_commit": null,
+      "candidate_commits": ["a400867"],
+      "matching_files": ["config/version.php", "public/index.php", "routes/web.php"],
+      "missing_from_history": ["composer.json", "composer.lock"],
+      "conclusion": "ZIP tidak dapat diikat ke satu commit: 3/5 berkas cocok dengan commit awal a400867, 2/5 berkas tidak pernah ada di riwayat git repo celms-prod."
+    },
+    "sampling": {
+      "files_checked": 5,
+      "zip_entries": 10831,
+      "limitation": "kecocokan 5 berkas adalah bukti sampel, bukan bukti seluruh deployment identik"
+    },
+    "verified_at": "2026-10-31T16:45:00Z"
+  },
+  "founder_decision": {
+    "decision": null,
+    "decided_by": null,
+    "decided_at": null,
+    "note": "BELUM ADA KEPUTUSAN. Status approval tidak boleh diisi otomatis. Founder memutuskan setelah membaca RELEASE-PROVENANCE-AUDIT.md."
+  }
+}

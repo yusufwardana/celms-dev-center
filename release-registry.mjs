@@ -13,6 +13,24 @@ import { RELEASE_FILES, MANIFEST_NAME, readManifest, listReleases } from './rele
 
 export const APPROVAL = Object.freeze({ APPROVED: 'APPROVED', UNVERIFIED: 'UNVERIFIED' });
 export const REGISTRY_CHANNEL_UNKNOWN = 'unverified';
+export const DEFAULT_APPROVALS_ROOT = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'docs', 'approvals', 'releases');
+
+/**
+ * Approval record memisahkan metadata terverifikasi (hasil audit) dari keputusan founder.
+ * Rilis hanya APPROVED bila founder_decision.decision === 'APPROVED' dan ada decided_by/decided_at.
+ * Manifest `approved: true` saja TIDAK cukup.
+ */
+export async function loadApprovalRecord(approvalsRoot, releaseId) {
+  const target = path.join(approvalsRoot || DEFAULT_APPROVALS_ROOT, releaseId + '.json');
+  try {
+    const record = JSON.parse(await readFile(target, 'utf8'));
+    const decision = record?.founder_decision ?? null;
+    const approved = decision?.decision === 'APPROVED' && Boolean(decision.decided_by) && Boolean(decision.decided_at);
+    return { status: 'present', path: target, record, approved, decision };
+  } catch {
+    return { status: 'missing', path: target, record: null, approved: false, decision: null };
+  }
+}
 
 async function sha256(target) {
   const content = await readFile(target);
@@ -75,7 +93,7 @@ async function verifyArtifact(entry, verifyArtifacts) {
 }
 
 /** Satu entri registry dari satu direktori rilis. */
-export async function buildRegistryEntry(entry, { verifyArtifacts = true } = {}) {
+export async function buildRegistryEntry(entry, { verifyArtifacts = true, approvalRecord = null } = {}) {
   const manifest = entry.manifest;
   const reasons = [];
 
@@ -96,11 +114,13 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true } = {})
     };
   }
 
-  const approved = manifest.approved === true && Boolean(manifest.approvedBy) && Boolean(manifest.approvedAt);
+  const recordApproved = approvalRecord?.approved === true;
+  const approved = recordApproved;
   if (!approved) {
-    reasons.push(manifest.approved === true
-      ? 'manifest menandai approved tetapi tanpa approved_by/approved_at'
-      : 'manifest tidak menandai rilis ini approved');
+    if (approvalRecord?.status === 'missing') reasons.push('belum ada approval record; status approval tidak dapat diklaim');
+    else if (approvalRecord?.decision?.decision === 'REJECTED') reasons.push('founder menolak rilis ini pada approval record');
+    else if (approvalRecord?.decision?.decision == null) reasons.push('approval record ada tetapi keputusan founder masih kosong');
+    else reasons.push('approval record tidak memenuhi syarat decided_by/decided_at');
   }
 
   const artifact = await verifyArtifact({ ...entry, manifest }, verifyArtifacts);
@@ -121,9 +141,14 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true } = {})
     fileManifest,
     approval: {
       status: approved ? APPROVAL.APPROVED : APPROVAL.UNVERIFIED,
-      approvedAt: manifest.approvedAt ?? null,
-      approvedBy: manifest.approvedBy ?? null,
+      approvedAt: recordApproved ? approvalRecord.decision.decided_at : null,
+      approvedBy: recordApproved ? approvalRecord.decision.decided_by : null,
+      recordPath: approvalRecord?.path ?? null,
+      recordStatus: approvalRecord?.status ?? 'missing',
+      founderDecision: approvalRecord?.decision?.decision ?? null,
+      manifestSelfApproved: manifest.approved === true,
     },
+    metadataVerified: approvalRecord?.record?.metadata_verified ?? null,
     channel: typeof manifest.channel === 'string' && manifest.channel.trim() ? manifest.channel : REGISTRY_CHANNEL_UNKNOWN,
     compatibility: manifest.compatibility ?? null,
     fingerprint: Array.isArray(manifest.files)
@@ -139,7 +164,7 @@ export async function buildRegistryEntry(entry, { verifyArtifacts = true } = {})
 }
 
 /** Inventaris lengkap + ringkasan. Rilis terbaru TIDAK otomatis dianggap approved. */
-export async function buildReleaseRegistry({ releasesRoot, verifyArtifacts = true } = {}) {
+export async function buildReleaseRegistry({ releasesRoot, verifyArtifacts = true, approvalsRoot = DEFAULT_APPROVALS_ROOT } = {}) {
   const listing = await listReleases(releasesRoot);
   if (listing.status !== 'present') {
     return {
@@ -153,7 +178,8 @@ export async function buildReleaseRegistry({ releasesRoot, verifyArtifacts = tru
   }
   const releases = [];
   for (const entry of listing.releases) {
-    releases.push(await buildRegistryEntry(entry, { verifyArtifacts }));
+    const approvalRecord = await loadApprovalRecord(approvalsRoot, entry.releaseId);
+    releases.push(await buildRegistryEntry(entry, { verifyArtifacts, approvalRecord }));
   }
   const approved = releases
     .filter(item => item.approval.status === APPROVAL.APPROVED)

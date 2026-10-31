@@ -699,6 +699,9 @@ async function loadIdentity() {
       ['Update untuk live', fmt(c.updateAvailable?.live, 'UNKNOWN'), fmt(c.updateAvailable?.live, 'UNKNOWN'), 'butuh identitas live VERIFIED'],
       ['File drift live', fmt(c.fileDrift, 'UNKNOWN'), fmt(c.fileDrift, 'UNKNOWN'), candidate ? `kandidat ${candidate.releaseId} · ${candidate.matched}/${candidate.compared} berkas (sampled)` : 'tidak ada kandidat'],
       ['Release mismatch', fmt(c.mismatch, 'UNKNOWN'), fmt(c.mismatch, 'UNKNOWN'), fmt(c.mismatchReason, 'butuh dua identitas VERIFIED')],
+      ['Provenance artefak', fmt(identity.provenance?.verdict, 'BELUM DIAUDIT'), fmt(identity.provenance?.verdict, 'UNKNOWN'), fmt(identity.provenance?.artifact ? `ZIP ${identity.provenance.artifact.checksum} · ${identity.provenance.artifact.bytes} byte · sha ${String(identity.provenance.artifact.sha256).slice(0,12)}` : 'tanpa artefak')],
+      ['Commit sumber build', (identity.provenance?.commitCandidates || []).join(', ') || 'tidak terbukti', (identity.provenance?.provenCommit ? 'VERIFIED' : 'UNVERIFIED'), fmt((identity.provenance?.reasons || []).join(' · '), 'tidak ada catatan')],
+      ['Cakupan bukti', fmt(identity.provenance?.sampling?.files, '0') + ' berkas dari ' + fmt(identity.provenance?.sampling?.zipEntries, '?') + ' entri', 'SAMPLED', 'kecocokan sampel bukan bukti seluruh deployment identik'],
     ];
     rows.innerHTML = table.map(([question, answer, status, evidence]) => `<tr><td>${question}</td><td>${answer}</td><td>${badge(status)}</td><td>${evidence}</td></tr>`).join('');
     document.getElementById('identity-checked-at').textContent = `Diperiksa ${when(identity.checkedAt)}`;

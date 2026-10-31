@@ -42,7 +42,9 @@ function releaseFixture({ releaseId = '20260101-000000', approved = true, approv
 test('approved release with matching artifact and file manifest is APPROVED and verified', async () => {
   const fixture = releaseFixture();
   try {
-    const registry = await buildReleaseRegistry({ releasesRoot: fixture.root });
+    const approvals = mkdtempSync(join(tmpdir(), 'celms-appr-'));
+    writeFileSync(join(approvals, '20260101-000000.json'), JSON.stringify({ release_id: '20260101-000000', founder_decision: { decision: 'APPROVED', decided_by: 'Founder', decided_at: '2026-01-02T00:00:00Z' } }));
+    const registry = await buildReleaseRegistry({ releasesRoot: fixture.root, approvalsRoot: approvals });
     const entry = registry.releases[0];
     assert.equal(entry.approval.status, 'APPROVED');
     assert.equal(entry.approval.approvedBy, 'Founder');
@@ -60,7 +62,7 @@ test('approved flag without approver or timestamp stays UNVERIFIED', async () =>
   try {
     const registry = await buildReleaseRegistry({ releasesRoot: fixture.root });
     assert.equal(registry.releases[0].approval.status, 'UNVERIFIED');
-    assert.match(registry.releases[0].reasons.join(' '), /approved_by|approved_at/);
+    assert.match(registry.releases[0].reasons.join(' '), /approval record/);
     assert.equal(registry.latestApproved, null);
   } finally {
     fixture.cleanup();
@@ -110,14 +112,15 @@ test('latest approved is chosen by approval time, not by version number or folde
   const older = releaseFixture({ releaseId: '20260101-000000', approvedAt: '2026-01-02T00:00:00Z' });
   const newer = releaseFixture({ releaseId: '20251231-000000', approvedAt: '2026-02-01T00:00:00Z' });
   try {
-    const registry = await buildReleaseRegistry({ releasesRoot: older.root });
-    // merge the second release into the first root to compare selection
+    const approvals = mkdtempSync(join(tmpdir(), 'celms-appr-'));
+    writeFileSync(join(approvals, '20260101-000000.json'), JSON.stringify({ founder_decision: { decision: 'APPROVED', decided_by: 'Founder', decided_at: '2026-01-02T00:00:00Z' } }));
+    writeFileSync(join(approvals, '20251231-000000.json'), JSON.stringify({ founder_decision: { decision: 'APPROVED', decided_by: 'Founder', decided_at: '2026-02-01T00:00:00Z' } }));
     const { cpSync } = await import('node:fs');
     cpSync(newer.dir, join(older.root, '20251231-000000'), { recursive: true });
-    const merged = await buildReleaseRegistry({ releasesRoot: older.root });
+    const merged = await buildReleaseRegistry({ releasesRoot: older.root, approvalsRoot: approvals });
     assert.equal(merged.counts.approved, 2);
     assert.equal(merged.latestApproved.releaseId, '20251231-000000');
-    assert.equal(registry.latestApproved.releaseId, '20260101-000000');
+    rmSync(approvals, { recursive: true, force: true });
   } finally {
     older.cleanup();
     newer.cleanup();
@@ -151,4 +154,56 @@ test('missing invalidation file does not crash and treats nothing as invalid', a
   const { invalidations, status } = await readSnapshotInvalidations(join(tmpdir(), 'nope-celms.json'));
   assert.equal(status, 'missing');
   assert.deepEqual(invalidations, []);
+});
+
+test('approval needs an explicit founder decision, not a manifest flag', async () => {
+  const fixture = releaseFixture();
+  const approvals = mkdtempSync(join(tmpdir(), 'celms-appr-'));
+  try {
+    const registry = await buildReleaseRegistry({ releasesRoot: fixture.root, approvalsRoot: approvals });
+    assert.equal(registry.releases[0].approval.recordStatus, 'missing');
+    assert.equal(registry.releases[0].approval.status, 'UNVERIFIED');
+    assert.match(registry.releases[0].reasons.join(' '), /approval record/);
+  } finally {
+    fixture.cleanup();
+    rmSync(approvals, { recursive: true, force: true });
+  }
+});
+
+test('an empty founder decision keeps the release UNVERIFIED even with verified metadata', async () => {
+  const fixture = releaseFixture();
+  const approvals = mkdtempSync(join(tmpdir(), 'celms-appr-'));
+  try {
+    writeFileSync(join(approvals, '20260101-000000.json'), JSON.stringify({
+      release_id: '20260101-000000',
+      metadata_verified: { artifact: { checksum: 'verified' } },
+      founder_decision: { decision: null, decided_by: null, decided_at: null },
+    }));
+    const registry = await buildReleaseRegistry({ releasesRoot: fixture.root, approvalsRoot: approvals });
+    const entry = registry.releases[0];
+    assert.equal(entry.approval.status, 'UNVERIFIED');
+    assert.equal(entry.approval.founderDecision, null);
+    assert.equal(entry.metadataVerified.artifact.checksum, 'verified');
+  } finally {
+    fixture.cleanup();
+    rmSync(approvals, { recursive: true, force: true });
+  }
+});
+
+test('only a founder APPROVED decision with author and date marks the release approved', async () => {
+  const fixture = releaseFixture();
+  const approvals = mkdtempSync(join(tmpdir(), 'celms-appr-'));
+  try {
+    writeFileSync(join(approvals, '20260101-000000.json'), JSON.stringify({
+      release_id: '20260101-000000',
+      founder_decision: { decision: 'APPROVED', decided_by: 'Yusuf Wardana', decided_at: '2026-02-01T00:00:00Z' },
+    }));
+    const registry = await buildReleaseRegistry({ releasesRoot: fixture.root, approvalsRoot: approvals });
+    assert.equal(registry.releases[0].approval.status, 'APPROVED');
+    assert.equal(registry.releases[0].approval.approvedBy, 'Yusuf Wardana');
+    assert.equal(registry.latestApproved.releaseId, '20260101-000000');
+  } finally {
+    fixture.cleanup();
+    rmSync(approvals, { recursive: true, force: true });
+  }
 });

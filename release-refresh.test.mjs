@@ -35,7 +35,8 @@ function fakeFetch({ failAuth = false, failTimes = 0, hang = false } = {}) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ status: 1, data: { content: Buffer.from(content ?? '', 'utf8').toString('base64') } }),
+      // cPanel mengembalikan teks biasa; stub harus meniru itu, bukan base64.
+      json: async () => ({ status: 1, data: { content: content ?? '', from_charset: 'utf-8' } }),
     };
   };
 }

@@ -9,6 +9,8 @@ import { buildReleaseReport, fileCpanelEvidenceProvider } from './release-monito
 import { createReleaseRefresher, readSnapshot } from './release-refresh.mjs';
 import { collectCpanelSnapshot, collectorConfigFromEnv } from './cpanel-collector.mjs';
 import { buildReleaseIdentity } from './release-identity.mjs';
+import { auditReleaseProvenance } from './release-provenance.mjs';
+import { readManifest as readReleaseManifest } from './release-monitor.mjs';
 import { readSnapshotInvalidations } from './release-registry.mjs';
 import { parseEnvFile, defaultSecretPath } from './cpanel-activation-gate.mjs';
 import { readFile as readSecretFile } from 'node:fs/promises';
@@ -222,6 +224,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
   // Release Monitor v1 — read-only, tanpa refresh otomatis selama akses live belum terverifikasi.
   const releasesRoot = process.env.CELMS_RELEASES_PATH || path.resolve(root, '../celms-releases');
   const cpanelObservationPath = path.join(root, 'release-cpanel-observation.json');
+  const provenanceCache = new Map();
   const releaseRefresher = createReleaseRefresher({
     collect: () => collectCpanelSnapshot({ config: collectorConfigFromEnv() }),
     snapshotPath: cpanelObservationPath,
@@ -280,7 +283,21 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
           stale: Boolean(releaseRefresher.state().stale),
           verifyArtifacts: false,
         });
-        return send(200, { ...identity, invalidations: invalidations.status });
+        const target = identity.registry?.releases?.[0] ?? null;
+        let provenance = null;
+        if (target?.artifact?.name) {
+          const cacheKey = `${target.releaseId}:${target.artifact.sha256}`;
+          if (!provenanceCache.has(cacheKey) || Date.now() - provenanceCache.get(cacheKey).at > 5 * 60 * 1000) {
+            const audit = await auditReleaseProvenance({
+              releaseDir: target.path,
+              repoPath: settings.projectRoot,
+              manifest: (await readReleaseManifest(target.path)).manifest,
+            });
+            provenanceCache.set(cacheKey, { at: Date.now(), audit });
+          }
+          provenance = provenanceCache.get(cacheKey).audit;
+        }
+        return send(200, { ...identity, provenance, invalidations: invalidations.status });
       }
       if (req.method === 'GET' && req.url === '/api/release-refresh') return send(200, releaseRefresher.state());
       if (req.method === 'POST' && req.url === '/api/release-refresh') {

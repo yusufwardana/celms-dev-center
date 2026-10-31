@@ -28,18 +28,21 @@ export const COLLECTOR_FILES = [
  * Decoder ini memakai teks apa adanya dan hanya men-decode base64 bila isinya memang base64
  * (mis. berkas biner yang di-encode), supaya hash tidak dihitung dari byte yang salah.
  */
-export function decodeFileContent(content) {
+export function decodeFileContent(content, { charset = null } = {}) {
   const raw = Buffer.from(content, 'utf8');
-  // Berkas teks normal memuat karakter struktur (baris baru, spasi, { } " ;) sehingga bukan base64.
-  const noWhitespace = !/\s/.test(content);
-  const isBase64Shape = noWhitespace && content.length >= 32 && content.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(content);
-  if (!isBase64Shape) return { buffer: raw, encoding: 'utf8' };
-  const decoded = Buffer.from(content, 'base64');
-  // Round-trip check: hanya payload base64 yang benar-benar round-trip yang di-decode.
-  if (decoded.length && decoded.toString('base64').replace(/=+$/, '') === content.replace(/=+$/, '')) {
-    return { buffer: decoded, encoding: 'base64' };
+  const normalizedCharset = String(charset || '').trim().toLowerCase();
+  // Kontrak encoding: isi diperlakukan sebagai teks apa adanya KECUALI cPanel menyatakan
+  // payload-nya base64/binary. Teks yang kebetulan tampak base64 tidak boleh di-decode.
+  const encoded = normalizedCharset === 'base64' || normalizedCharset === 'binary';
+  if (!encoded) return { buffer: raw, encoding: 'utf8', charset: normalizedCharset || null };
+  const compact = content.replace(/\s+/g, '');
+  if (compact.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+    const decoded = Buffer.from(compact, 'base64');
+    if (decoded.length && decoded.toString('base64').replace(/=+$/, '') === compact.replace(/=+$/, '')) {
+      return { buffer: decoded, encoding: 'base64', charset: normalizedCharset };
+    }
   }
-  return { buffer: raw, encoding: 'utf8' };
+  return { buffer: raw, encoding: 'utf8', charset: normalizedCharset };
 }
 
 export const DEFAULT_TIMEOUT_MS = 8000;
@@ -157,8 +160,8 @@ export async function collectCpanelSnapshot({
     if (!result.ok) return result;
     const content = result.data?.content;
     if (typeof content !== 'string') return failure('http_error', `Isi ${path} tidak dikembalikan.`);
-    const { buffer, encoding } = decodeFileContent(content);
-    files_.push({ path, bytes: buffer.length, sha256: sha256(buffer), encoding });
+    const { buffer, encoding, charset } = decodeFileContent(content, { charset: result.data?.from_charset });
+    files_.push({ path, bytes: buffer.length, sha256: sha256(buffer), encoding, charset: charset ?? null });
   }
 
   return {
