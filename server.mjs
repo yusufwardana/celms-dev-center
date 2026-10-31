@@ -1,10 +1,11 @@
 import http from 'node:http';
-import { versionReport } from './versions.mjs';
+import { hostingUrl, versionReport } from './versions.mjs';
 import { normalizeSyncObservation, probeSnapshot } from './sync-observation.mjs';
 import { observeLocalInstance } from './instance-connector.mjs';
 import { InstanceRegistry } from './instance-registry.mjs';
 import { buildDriftReport, collectFileManifest } from './drift.mjs';
 import { HistoryStore } from './history.mjs';
+import { buildReleaseReport, fileCpanelEvidenceProvider } from './release-monitor.mjs';
 import { ProcessRunner } from './process.mjs';
 import { resolveWorkspaceSettings } from './settings.mjs';
 import os from 'node:os';
@@ -197,6 +198,25 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
     if (!pendingSnapshot) pendingSnapshot = snapshot(activeProject).then(value => { cached = value; cachedAt = Date.now(); return value; }).finally(() => { pendingSnapshot = null; });
     return pendingSnapshot;
   };
+  // Release Monitor v1 — read-only, tanpa refresh otomatis selama akses live belum terverifikasi.
+  const releasesRoot = process.env.CELMS_RELEASES_PATH || path.resolve(root, '../celms-releases');
+  const cpanelObservationPath = path.join(root, 'release-cpanel-observation.json');
+  let releaseReport = null;
+  let releasePromise = null;
+  const getReleaseReport = (force = false) => {
+    if (!force && releaseReport && Date.now() - Date.parse(releaseReport.checkedAt) < 60000) return Promise.resolve(releaseReport);
+    if (!releasePromise) {
+      releasePromise = buildReleaseReport({
+        releasesRoot,
+        projectRoot: activeProject,
+        liveUrl: hostingUrl,
+        cpanelProvider: fileCpanelEvidenceProvider(cpanelObservationPath),
+      })
+        .then(value => { releaseReport = value; return value; })
+        .finally(() => { releasePromise = null; });
+    }
+    return releasePromise;
+  };
   const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -213,6 +233,11 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
       if (req.method === 'GET' && req.url === '/api/audit') return send(200, audit());
       if (req.method === 'GET' && req.url === '/api/servers') return send(200, { servers: managedServers, active: runner.active(), lastTimeoutError });
       if (req.method === 'GET' && req.url === '/api/versions') return send(200, await getVersions());
+      if (req.method === 'GET' && (req.url === '/api/release-monitor' || req.url.startsWith('/api/release-monitor?'))) {
+        const force = new URL(req.url, 'http://127.0.0.1').searchParams.get('force') === '1';
+        if (force && !authorized(req)) return send(403, { error: 'Pemeriksaan paksa membutuhkan token sesi.' });
+        return send(200, await getReleaseReport(force));
+      }
       if (req.method === 'GET' && req.url === '/api/sync-observation') {
         try {
           const observation = JSON.parse(await readFile(path.join(root, 'sync-observation.json'), 'utf8'));

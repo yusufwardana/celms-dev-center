@@ -5,6 +5,7 @@
   const panels = {
     overview: ['Kesiapan proyek', 'Periksa kondisi lingkungan sebelum mulai bekerja.'],
     versions: ['Versi Lokal & Hosting', 'Bandingkan penanda rilis CELMS tanpa mengubah kedua lingkungan.'],
+    release: ['Release Monitor', 'Manifest approved, build lokal, dan penanda live. Read-only, tanpa deploy.'],
     sync: ['Sinkronisasi Production', 'Status unduhan dan salinan lokal. Read-only, tanpa kredensial.'],
     instances: ['Instances CELMS', 'Registry instalasi CELMS dengan status observasi berbasis bukti.'],
     project: ['Project & Git', 'Identitas repositori dan perubahan lokal, tanpa mengubah berkas.'],
@@ -102,6 +103,7 @@
     if (id === 'versions' && !$('#version-rows').children.length) loadVersions();
     if (id === 'instances' && !$('#instance-rows').children.length) loadInstances();
     if (id === 'sync' && !$('#sync-rows').children.length) loadSync();
+    if (id === 'release' && !$('#release-rows').children.length) loadRelease();
   }
   function renderChecks(target, checks, emptyMessage) {
     target.replaceChildren();
@@ -306,6 +308,65 @@
       button.textContent = 'Periksa versi';
     }
   }
+  async function loadRelease() {
+    const button = $('#refresh-release');
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = 'Memeriksa…';
+    setText('#release-state', 'Membaca manifest rilis, build lokal, dan header hosting…');
+    try {
+      const report = await request('/api/release-monitor');
+      const rows = $('#release-rows');
+      rows.replaceChildren();
+      const approved = report.latestApproved || {};
+      const local = report.local || {};
+      const live = report.live || {};
+      const comparison = report.comparison || {};
+      const values = [
+        ['Latest approved release', approved.status === 'present' ? `${approved.releaseId} · v${text(approved.version, '?')} build ${text(approved.build, '?')}` : 'UNKNOWN · tidak ada manifest approved'],
+        ['Local deployed version', local.status === 'present' ? `v${text(local.version, '?')} build ${text(local.build, '?')} · ${text(local.git?.commit, 'commit tidak tersedia')}${local.git?.dirty ? ` · ${local.git.dirty} perubahan` : ''}` : 'UNKNOWN · penanda versi tidak terbaca'],
+        ['Live deployed version', live.verified ? `v${text(live.version, '?')} build ${text(live.build, '?')}` : `UNVERIFIED · ${text(live.detail, 'header versi tidak tersedia')}`],
+        ['Update available', text(comparison.updateAvailable, 'UNKNOWN')],
+        ['Release mismatch', text(comparison.mismatch, 'UNKNOWN')],
+        ['Deployment drift', text(comparison.drift, 'UNKNOWN')],
+        ['Last successful check', `${date(report.checkedAt)} · kesegaran ${text(report.freshness, 'unknown')}`],
+        ['Connection / error status', report.error ? `ERROR · ${report.error}` : `OK · live HTTP ${text(live.httpStatus, 'tidak diperiksa')} · cPanel ${text(report.cpanel?.status, 'blocked')}`],
+      ];
+      values.forEach(pair => {
+        const row = node('tr');
+        row.append(node('th', pair[0]), node('td', pair[1]));
+        rows.append(row);
+      });
+
+      const dimensions = $('#release-dimensions');
+      dimensions.replaceChildren();
+      const list = Array.isArray(comparison.dimensions) ? comparison.dimensions : [];
+      if (!list.length) {
+        const cell = node('td', 'Tidak ada dimensi yang dapat dibandingkan tanpa manifest approved.', 'empty');
+        cell.colSpan = 4;
+        const row = node('tr'); row.append(cell); dimensions.append(row);
+      } else {
+        list.forEach(dimension => {
+          const row = node('tr');
+          [dimension.label, text(dimension.expected, 'tidak ada'), text(dimension.actual, 'tidak ada'), dimension.verdict].forEach(value => row.append(node('td', text(value))));
+          dimensions.append(row);
+        });
+      }
+
+      setText('#release-state', text(comparison.detail, 'Status rilis tidak dapat dihitung.'));
+      setText('#release-checked-at', report.cached ? `Cache · ${date(report.checkedAt)}` : `Diperiksa ${date(report.checkedAt)}`);
+      const cpanel = report.cpanel || {};
+      const evidence = cpanel.evidence;
+      setText('#release-connection', `Konektor cPanel/MCP: ${text(cpanel.status, 'blocked')} · ${text(cpanel.detail, 'tanpa keterangan')}${evidence ? ` · docroot ${text(evidence.docroot, 'tidak dicatat')} · observasi ${text(evidence.observedAt, 'tidak ada')}` : ''}`);
+      setText('#release-detail', `Rilis tersedia di disk: ${(approved.availableReleases || []).map(item => `${item.releaseId} (${item.manifest})`).join(', ') || 'tidak ada'}. Read-only: tidak ada deploy, tulis berkas live, migrasi, restart, atau perubahan sistem lisensi.`);
+    } catch {
+      setText('#release-state', 'Pemeriksaan rilis gagal. Pastikan Dev Center berjalan lalu pilih Periksa rilis.');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Periksa rilis';
+    }
+  }
+  $('#refresh-release').addEventListener('click', loadRelease);
   async function loadSync() {
     const button = $('#refresh-sync');
     if (button.disabled) return;

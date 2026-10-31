@@ -1,0 +1,13 @@
+{
+  "observedAt": "2026-10-31T21:00:00+07:00",
+  "source": "cPanel session read-only · UAPI DomainInfo + DomainLookup · bukan MCP WebPros",
+  "account": "sma1nguntoronadi",
+  "primaryDomain": "smanegeri1nguntoronadi.sch.id",
+  "subdomain": "perpus.smanegeri1nguntoronadi.sch.id",
+  "docroot": "/home/sma1nguntoronadi/public_html/perpus.smanegeri1nguntoronadi.sch.id/public",
+  "version": "1.1",
+  "build": "1000",
+  "releaseId": null,
+  "identityVerified": false,
+  "note": "Versi berasal dari default config/version.php yang dibaca pada 27 Okt lewat sesi cPanel; tidak ada header X-CELMS-Version di HTTP live. Identitas rilis live tetap UNVERIFIED."
+}
