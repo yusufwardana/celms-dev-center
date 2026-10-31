@@ -1,0 +1,9 @@
+{
+  "url": "https://perpus.smanegeri1nguntoronadi.sch.id/",
+  "version": "1.1",
+  "build": "1000",
+  "releaseDate": "2026-09-14",
+  "checkedAt": "2026-10-27T10:43:17.958969+00:00",
+  "source": "cPanel authenticated read of config/version.php",
+  "verified": false
+}

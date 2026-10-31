@@ -1,0 +1,21 @@
+{
+  "targetId": "perpus-production",
+  "source": "manual · unduhan Hermes 30 Okt 2026 · belum ada konektor otomatis",
+  "observedAt": "2026-10-30T19:34:00+07:00",
+  "codeSnapshot": {
+    "name": "celms-sync-20261030.tar.gz",
+    "path": "C:/Users/COSMIC/Downloads/celms-sync-20261030.tar.gz",
+    "origin": "/home/sma1nguntoronadi/celms-sync-20261030.tar.gz",
+    "note": "Diunduh 30 Okt 19.34. Ukuran dan checksum dibaca dari disk saat dashboard dimuat."
+  },
+  "databaseExport": {
+    "status": "belum diminta ulang · dump terakhir 2026-10-27 (privat)",
+    "note": "Dashboard tidak menyimpan kredensial database dan tidak menyentuh production."
+  },
+  "localClone": {
+    "workspace": "D:/Project/celms-prod",
+    "database": "celms_prod_local",
+    "note": "belum ditimpa dari snapshot ini"
+  },
+  "notes": "Snapshot hosting tersedia lokal. Salinan local belum disegarkan dari snapshot; isi database lokal belum diverifikasi."
+}
