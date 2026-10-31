@@ -1,0 +1,23 @@
+{
+  "decision_id": "CELMS-DEV-CENTER-CPANEL-TOKEN-2026-10-31",
+  "decided_at": "2026-10-31T00:00:00+07:00",
+  "approved_by": "Yusuf Wardana — Founder COSMICLABS",
+  "authority": "FOUNDER DECISION — APPROVE CPANEL TOKEN ACTIVATION",
+  "scope": ["live-release-monitor", "cpanel-api-token"],
+  "host": "admin.websitesekolah1.my.id",
+  "risk_accepted": {
+    "account_scoped_token": true,
+    "no_granular_read_only_scope": true,
+    "token_can_write_if_misused": true
+  },
+  "statement": "Founder menyetujui penggunaan cPanel API Token yang sudah dimiliki untuk Release Monitor V1, memahami bahwa token bersifat account-scoped tanpa pembatasan read-only granular, dan menerima risiko tersebut secara eksplisit untuk kebutuhan monitoring CELMS dengan pengamanan ketat di aplikasi.",
+  "mitigations": [
+    "Token hanya disimpan di secret file lokal di luar repository, tidak pernah di source, frontend, log, snapshot, atau laporan.",
+    "Collector hanya memanggil endpoint baca yang di-allowlist: DomainInfo::list_domains dan Fileman::get_file_content.",
+    "Tidak ada operasi tulis, deploy, restart, atau perubahan database yang dijalankan collector.",
+    "Validasi TLS tidak pernah dinonaktifkan.",
+    "Gate menolak berkas rahasia yang berada di dalam repository dan meredaksi token dari setiap keluaran."
+  ],
+  "supersedes": "https-manifest-connector-primary",
+  "note": "Persetujuan ini hanya membuka jalur aktivasi otomatis; pemeriksaan keamanan lain tetap berlaku."
+}

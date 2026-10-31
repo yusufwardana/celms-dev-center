@@ -8,6 +8,8 @@ import { HistoryStore } from './history.mjs';
 import { buildReleaseReport, fileCpanelEvidenceProvider } from './release-monitor.mjs';
 import { createReleaseRefresher } from './release-refresh.mjs';
 import { collectCpanelSnapshot, collectorConfigFromEnv } from './cpanel-collector.mjs';
+import { parseEnvFile, defaultSecretPath } from './cpanel-activation-gate.mjs';
+import { readFile as readSecretFile } from 'node:fs/promises';
 import { ProcessRunner } from './process.mjs';
 import { resolveWorkspaceSettings } from './settings.mjs';
 import os from 'node:os';
@@ -18,6 +20,21 @@ import { spawn } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+
+// Credentials come from a local secret file outside the repository, never from the repo or the UI.
+try {
+  const secretPath = process.env.CELMS_CPANEL_ENV_FILE || defaultSecretPath(process.env);
+  const secret = parseEnvFile(await readSecretFile(secretPath, 'utf8'));
+  for (const [key, value] of Object.entries(secret)) {
+    if (!key.startsWith('CELMS_CPANEL_')) continue;
+    if (!value) continue;
+    if (process.env[key]) continue;
+    process.env[key] = value;
+  }
+  if (secret.CELMS_CPANEL_TOKEN) console.log(`cpanel secret dimuat dari ${secretPath}`);
+} catch {
+  console.log('cpanel secret belum tersedia; collector akan melaporkan not_configured');
+}
 const defaultProject = path.resolve(root, '../celms-prod');
 const actions = [
   { id: 'diagnose', label: 'Periksa PHP', description: 'Versi PHP CLI dan extension yang tersedia.' },

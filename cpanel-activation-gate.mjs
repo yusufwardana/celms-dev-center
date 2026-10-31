@@ -20,6 +20,25 @@ import os from 'node:os';
 
 export const SECRET_ENV_KEYS = ['CELMS_CPANEL_HOST', 'CELMS_CPANEL_USER', 'CELMS_CPANEL_TOKEN', 'CELMS_CPANEL_APP_ROOT'];
 
+export const DEFAULT_APPROVAL_PATH = 'docs/approvals/cpanel-token-risk.json';
+
+/** Loads the founder risk acceptance that allows an account-scoped cPanel token. */
+export async function loadRiskAcceptance(approvalPath = DEFAULT_APPROVAL_PATH) {
+  try {
+    const raw = await readFile(approvalPath, 'utf8');
+    const approval = JSON.parse(raw);
+    const scopeOk = Array.isArray(approval.scope) && approval.scope.includes('cpanel-api-token');
+    const riskOk = approval.risk_accepted?.account_scoped_token === true
+      && approval.risk_accepted?.no_granular_read_only_scope === true;
+    if (!approval.decision_id || !approval.approved_by || !scopeOk || !riskOk) {
+      return { ok: false, reason: 'risk_acceptance_incomplete', approval: null };
+    }
+    return { ok: true, approval };
+  } catch {
+    return { ok: false, reason: 'risk_acceptance_missing', approval: null };
+  }
+}
+
 export function defaultSecretPath(env = process.env) {
   const base = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   return path.join(base, 'hermes', 'secrets', 'celms-cpanel.env');
@@ -100,6 +119,7 @@ export async function runActivationGate({
   repoRoots = [],
   fetchImpl = fetch,
   probes = true,
+  approvalPath = DEFAULT_APPROVAL_PATH,
 } = {}) {
   const reasons = [];
   const risks = [];
@@ -143,6 +163,7 @@ export async function runActivationGate({
   if (missing.length) {
     return {
       verdict: 'BLOCKED',
+      blockAutomaticActivation: true,
       source,
       secretPath,
       reasons: [`Konfigurasi belum lengkap: ${missing.join(', ')} tidak diisi.`],
@@ -155,7 +176,7 @@ export async function runActivationGate({
   try {
     host = new URL(values.host).origin;
   } catch {
-    return { verdict: 'BLOCKED', source, secretPath, reasons: ['CELMS_CPANEL_HOST bukan URL yang sah.'], probes: [], risks: [] };
+    return { verdict: 'BLOCKED', blockAutomaticActivation: true, source, secretPath, reasons: ['CELMS_CPANEL_HOST bukan URL yang sah.'], probes: [], risks: [] };
   }
 
   if (probes) {
@@ -189,6 +210,7 @@ export async function runActivationGate({
     const denied = failed.some((probe) => probe.httpStatus === 401 || probe.httpStatus === 403);
     return {
       verdict: 'BLOCKED',
+      blockAutomaticActivation: true,
       source,
       secretPath,
       reasons: [denied ? 'cPanel menolak token (401/403). Token bukan API token UAPI yang sah, atau sudah dicabut.' : 'Probe read-only gagal; token belum dapat dipakai.'],
@@ -198,21 +220,46 @@ export async function runActivationGate({
   }
 
   // Privilege reality: cPanel API tokens act as the account, not as a scoped read-only key.
-  risks.push('cPanel API token bersifat account-scoped: token ini juga dapat dipakai untuk operasi tulis oleh siapa pun yang memegangnya. Collector hanya memanggil endpoint baca, tetapi tokennya sendiri tidak read-only.');
-  risks.push('Simpan token di berkas rahasia lokal dengan izin ketat, jangan di repository, jangan di frontend, jangan di log.');
-  risks.push('Rotasi/cabut token bila pernah terekspos. Bila founder mensyaratkan token benar-benar read-only, cPanel API token tidak memenuhi syarat tersebut dan aktivasi otomatis harus ditahan.');
+  const accountScopedRisk = 'cPanel API token bersifat account-scoped: token ini juga dapat dipakai untuk operasi tulis oleh siapa pun yang memegangnya. Collector hanya memanggil endpoint baca, tetapi tokennya sendiri tidak read-only.';
+  const acceptance = await loadRiskAcceptance(approvalPath);
+
+  if (!acceptance.ok) {
+    return {
+      verdict: 'PARTIAL',
+      source,
+      secretPath,
+      reasons: [
+        'Token valid dan probe read-only berhasil (DomainInfo + Fileman).',
+        'Persetujuan risiko founder belum tercatat, sehingga token account-scoped belum boleh mengaktifkan scheduler otomatis.',
+      ],
+      probes: probeResults,
+      risks: [accountScopedRisk],
+      riskAcceptance: { recorded: false, reason: acceptance.reason },
+      blockAutomaticActivation: true,
+    };
+  }
 
   return {
-    verdict: 'PARTIAL',
+    verdict: 'PASS',
     source,
     secretPath,
     reasons: [
-      'Token valid dan probe read-only berhasil (DomainInfo + Fileman).',
-      'Namun token tidak dapat dibuktikan read-only: cPanel tidak menyediakan scope read-only untuk API token.',
+      'Token valid: DomainInfo::list_domains dan Fileman::get_file_content berhasil (read-only).',
+      `Risiko account-scoped diterima founder secara eksplisit melalui ${acceptance.approval.decision_id}.`,
     ],
     probes: probeResults,
-    risks,
-    blockAutomaticActivation: true,
+    risks: [
+      accountScopedRisk,
+      'Simpan token hanya di secret file lokal dengan izin ketat; rotasi/cabut bila pernah terekspos.',
+    ],
+    riskAcceptance: {
+      recorded: true,
+      decisionId: acceptance.approval.decision_id,
+      decidedAt: acceptance.approval.decided_at,
+      approvedBy: acceptance.approval.approved_by,
+      mitigations: acceptance.approval.mitigations?.length ?? 0,
+    },
+    blockAutomaticActivation: false,
   };
 }
 
@@ -222,6 +269,7 @@ export function summarize(gate, token) {
     `verdict: ${gate.verdict}`,
     `source: ${gate.source}`,
     `probes: ${gate.probes.map((probe) => `${probe.probe}=${probe.ok ? 'ok' : 'fail'}(${probe.httpStatus ?? 'n/a'}/uapi=${probe.uapiStatus ?? 'n/a'})`).join(' | ') || 'none'}`,
+    `risk acceptance: ${gate.riskAcceptance?.recorded ? `${gate.riskAcceptance.decisionId} (${gate.riskAcceptance.decidedAt})` : `not recorded (${gate.riskAcceptance?.reason ?? 'n/a'})`}`,
     `reasons: ${gate.reasons.map((line) => redactToken(line, token)).join(' ')}`,
   ];
   return lines.join('\n');

@@ -22,7 +22,8 @@ if (json) {
 } else {
   console.log(summarize(gate, process.env.CELMS_CPANEL_TOKEN));
   if (gate.risks.length) console.log(`risks:\n- ${gate.risks.join('\n- ')}`);
-  if (gate.blockAutomaticActivation) console.log('activation: scheduler 5 menit DITAHAN sampai founder memutuskan risiko token account-scoped.');
+  if (gate.blockAutomaticActivation || gate.verdict !== 'PASS') console.log('activation: scheduler 5 menit DITAHAN — persetujuan risiko belum tercatat atau probe gagal.');
+  else console.log('activation: gate terbuka, scheduler 5 menit boleh berjalan.');
 }
 
 process.exit(gate.verdict === 'PASS' ? 0 : gate.verdict === 'PARTIAL' ? 2 : 1);
