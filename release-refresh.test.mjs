@@ -233,3 +233,27 @@ test('the snapshot reader ignores malformed files instead of inventing evidence'
     ws.cleanup();
   }
 });
+
+test('a restart keeps the last check, connection, and history instead of resetting to unknown', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'celms-restart-'));
+  const snapshotPath = join(dir, 'snapshot.json');
+  const statePath = join(dir, 'state.json');
+  const snapshot = { observedAt: '2026-10-31T16:01:40.000Z', files: [{ path: 'composer.json', sha256: 'abc' }] };
+  writeFileSync(snapshotPath, JSON.stringify(snapshot));
+  writeFileSync(statePath, JSON.stringify({
+    mode: 'automatic', lastCheckAt: '2026-10-31T16:01:39.000Z', lastSuccessAt: '2026-10-31T16:01:39.000Z',
+    lastError: null, lastCode: null, snapshotFetchedAt: snapshot.observedAt, connection: 'ok',
+    runs: 3, failures: 0, history: [{ at: '2026-10-31T16:01:39.000Z', trigger: 'automatic', connection: 'ok', code: null, stale: false, snapshotFetchedAt: snapshot.observedAt }],
+  }));
+  try {
+    const refresher = createReleaseRefresher({ collect: async () => ({ ok: true, snapshot }), snapshotPath, statePath, configured: true, now: () => Date.parse('2026-10-31T16:02:00.000Z') });
+    const state = await refresher.loadState();
+    assert.equal(state.connection, 'ok');
+    assert.equal(state.lastCheckAt, '2026-10-31T16:01:39.000Z');
+    assert.equal(state.runs, 3);
+    assert.equal(state.history.length, 1);
+    assert.equal(state.stale, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

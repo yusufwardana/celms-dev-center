@@ -301,9 +301,12 @@ export function compareDeployments({ approved, local, live, cpanel = null }) {
     const driftVerdict = dimensions.some(entry => entry.verdict === 'DRIFT') ? 'DRIFT' : 'MATCH';
     return {
       updateAvailable: 'UNKNOWN',
-      mismatch: driftVerdict,
+      // FILE DRIFT != RELEASE MISMATCH. Tanpa manifest approved + identitas deployment
+      // terverifikasi, mismatch tidak boleh diisi dari perbandingan hash saja.
+      mismatch: 'UNKNOWN',
       drift: driftVerdict,
-      detail: `Tanpa manifest approved. Perbandingan yang sah hanya lokal vs berkas live (${dimensions.length} berkas allowlist, bukti cPanel). Verdict: ${driftVerdict}.`,
+      releaseIdentity: 'UNVERIFIED',
+      detail: `Tanpa manifest approved dan identitas deployment terverifikasi, release mismatch = UNKNOWN. Perbandingan lokal vs berkas live (${dimensions.length} berkas allowlist, bukti cPanel): ${driftVerdict}.`,
       dimensions,
     };
   }

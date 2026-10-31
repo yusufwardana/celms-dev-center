@@ -79,8 +79,17 @@ export function createReleaseRefresher({
 
   async function loadState() {
     const previous = await readJson(statePath);
-    if (previous?.snapshotFetchedAt) state.snapshotFetchedAt = previous.snapshotFetchedAt;
-    if (previous?.lastSuccessAt) state.lastSuccessAt = previous.lastSuccessAt;
+    if (previous) {
+      // Restore the whole last-known state so a restart does not erase the last check.
+      for (const key of ['lastCheckAt', 'lastSuccessAt', 'lastError', 'lastCode', 'connection', 'snapshotFetchedAt', 'mode']) {
+        if (previous[key] !== undefined && previous[key] !== null) state[key] = previous[key];
+      }
+      for (const key of ['runs', 'failures']) {
+        if (Number.isFinite(previous[key])) state[key] = previous[key];
+      }
+      if (Array.isArray(previous.history)) state.history = previous.history.slice(-20);
+      if (previous.lastCheckAt) state.stale = freshnessOf({ snapshotFetchedAt: state.snapshotFetchedAt, nowMs: now(), intervalMs }).stale;
+    }
     // A snapshot written before this scheduler existed still counts as evidence, with its own time.
     if (!state.snapshotFetchedAt) {
       const existing = await readSnapshot(snapshotPath);

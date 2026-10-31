@@ -305,7 +305,7 @@ test('observasi cPanel tidak ada menjadi blocked dengan alasan jelas', async () 
   } finally { ws.cleanup(); }
 });
 
-test('tanpa manifest approved: lokal vs berkas live yang sama menjadi MATCH', () => {
+test('tanpa manifest approved: drift MATCH tetapi release mismatch tetap UNKNOWN', () => {
   const hash = sha(VERSION_PHP);
   const result = compareDeployments({
     approved: null,
@@ -314,7 +314,9 @@ test('tanpa manifest approved: lokal vs berkas live yang sama menjadi MATCH', ()
     cpanel: { status: 'present', evidence: { files: [{ path: 'config/version.php', sha256: hash }] } },
   });
   assert.equal(result.drift, 'MATCH');
-  assert.equal(result.mismatch, 'MATCH');
+  // Hash identical does not prove the release identity, so mismatch must stay UNKNOWN.
+  assert.equal(result.mismatch, 'UNKNOWN');
+  assert.equal(result.releaseIdentity, 'UNVERIFIED');
   assert.equal(result.updateAvailable, 'UNKNOWN');
   assert.equal(result.dimensions.length, 1);
   assert.match(result.detail, /tanpa manifest approved/i);
