@@ -31,6 +31,34 @@
     return element;
   }
   function setText(selector, value) { $(selector).textContent = text(value); }
+  function badge(value) {
+    const raw = text(value, 'UNKNOWN');
+    const tone = /^(MATCH|OK|PRESENT)$/i.test(raw) ? 'ok'
+      : /^(DRIFT|ERROR|UNREACHABLE|MISMATCH)$/i.test(raw) ? 'bad'
+      : /^(UNVERIFIED|STALE|WARN)$/i.test(raw) ? 'warn'
+      : 'unknown';
+    return node('span', raw, `badge ${tone}`);
+  }
+  function hashCell(value) {
+    const full = text(value, 'tidak ada');
+    const short = full.length > 20 ? `${full.slice(0, 12)}…${full.slice(-6)}` : full;
+    const element = cell(short);
+    element.className = 'hash';
+    if (full !== short) element.title = full;
+    return element;
+  }
+  function valueGroup(badgeNode, textValue) {
+    const group = document.createElement('span');
+    group.className = 'value-group';
+    group.append(badgeNode);
+    if (textValue) group.append(node('span', textValue, 'value-text'));
+    return group;
+  }
+  function cell(...parts) {
+    const element = document.createElement('td');
+    parts.forEach((part) => element.append(typeof part === 'string' ? document.createTextNode(part) : part));
+    return element;
+  }
   function date(value) {
     const parsed = new Date(value);
     return value && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : 'Waktu tidak tersedia';
@@ -325,16 +353,16 @@
       const values = [
         ['Latest approved release', approved.status === 'present' ? `${approved.releaseId} · v${text(approved.version, '?')} build ${text(approved.build, '?')}` : 'UNKNOWN · tidak ada manifest approved'],
         ['Local deployed version', local.status === 'present' ? `v${text(local.version, '?')} build ${text(local.build, '?')} · ${text(local.git?.commit, 'commit tidak tersedia')}${local.git?.dirty ? ` · ${local.git.dirty} perubahan` : ''}` : 'UNKNOWN · penanda versi tidak terbaca'],
-        ['Live deployed version', live.verified ? `v${text(live.version, '?')} build ${text(live.build, '?')}` : `UNVERIFIED · ${text(live.detail, 'header versi tidak tersedia')}`],
-        ['Update available', text(comparison.updateAvailable, 'UNKNOWN')],
-        ['Release mismatch', text(comparison.mismatch, 'UNKNOWN')],
-        ['Deployment drift', text(comparison.drift, 'UNKNOWN')],
+        ['Live deployed version', live.verified ? `v${text(live.version, '?')} build ${text(live.build, '?')}` : text(live.detail, 'header versi tidak tersedia'), badge(live.verified ? 'MATCH' : 'UNVERIFIED')],
+        ['Update available', null, badge(comparison.updateAvailable)],
+        ['Release mismatch', null, badge(comparison.mismatch)],
+        ['Deployment drift', null, badge(comparison.drift)],
         ['Last successful check', `${date(report.checkedAt)} · kesegaran ${text(report.freshness, 'unknown')}`],
         ['Connection / error status', report.error ? `ERROR · ${report.error}` : `OK · live HTTP ${text(live.httpStatus, 'tidak diperiksa')} · cPanel ${text(report.cpanel?.status, 'blocked')}`],
       ];
-      values.forEach(pair => {
+      values.forEach(([label, value, badgeNode]) => {
         const row = node('tr');
-        row.append(node('th', pair[0]), node('td', pair[1]));
+        row.append(node('th', label), badgeNode ? cell(valueGroup(badgeNode, value)) : cell(text(value)));
         rows.append(row);
       });
 
@@ -348,7 +376,7 @@
       } else {
         list.forEach(dimension => {
           const row = node('tr');
-          [dimension.label, text(dimension.expected, 'tidak ada'), text(dimension.actual, 'tidak ada'), dimension.verdict].forEach(value => row.append(node('td', text(value))));
+          row.append(cell(text(dimension.label)), hashCell(dimension.expected), hashCell(dimension.actual), cell(badge(dimension.verdict)));
           dimensions.append(row);
         });
       }
