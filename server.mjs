@@ -6,8 +6,10 @@ import { InstanceRegistry } from './instance-registry.mjs';
 import { buildDriftReport, collectFileManifest } from './drift.mjs';
 import { HistoryStore } from './history.mjs';
 import { buildReleaseReport, fileCpanelEvidenceProvider } from './release-monitor.mjs';
-import { createReleaseRefresher } from './release-refresh.mjs';
+import { createReleaseRefresher, readSnapshot } from './release-refresh.mjs';
 import { collectCpanelSnapshot, collectorConfigFromEnv } from './cpanel-collector.mjs';
+import { buildReleaseIdentity } from './release-identity.mjs';
+import { readSnapshotInvalidations } from './release-registry.mjs';
 import { parseEnvFile, defaultSecretPath } from './cpanel-activation-gate.mjs';
 import { readFile as readSecretFile } from 'node:fs/promises';
 import { ProcessRunner } from './process.mjs';
@@ -266,6 +268,19 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
         if (force && !authorized(req)) return send(403, { error: 'Pemeriksaan paksa membutuhkan token sesi.' });
         const report = await getReleaseReport(force);
         return send(200, { ...report, refresh: releaseRefresher.state() });
+      }
+      if (req.method === 'GET' && req.url === '/api/release-identity') {
+        const invalidations = await readSnapshotInvalidations(path.join(root, 'release-snapshot-invalidations.json'));
+        const snapshot = await readSnapshot(cpanelObservationPath);
+        const identity = await buildReleaseIdentity({
+          releasesRoot: process.env.CELMS_RELEASES_ROOT || path.resolve(root, '..', 'celms-releases'),
+          projectRoot: settings.projectRoot,
+          snapshot,
+          invalidations: invalidations.invalidations,
+          stale: Boolean(releaseRefresher.state().stale),
+          verifyArtifacts: false,
+        });
+        return send(200, { ...identity, invalidations: invalidations.status });
       }
       if (req.method === 'GET' && req.url === '/api/release-refresh') return send(200, releaseRefresher.state());
       if (req.method === 'POST' && req.url === '/api/release-refresh') {

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "note": "Snapshot yang ditandai INVALID tidak dihapus (bukti audit dipertahankan) tetapi tidak boleh dipakai untuk perbandingan aktif.",
+  "invalidations": [
+    {
+      "observedAt": "2026-10-31T22:15:00+07:00",
+      "status": "INVALID",
+      "reason": "Snapshot ini memakai hash berkas lokal, bukan pembacaan hosting live: kelima hash identik dengan D:\\Project\\celms-prod dan berbeda dari hasil pembacaan cPanel setelah collector diaktifkan (composer.json 607 byte di live vs 3055 byte lokal).",
+      "evidence": {
+        "local_composer_json_sha256_prefix": "f918b6e5e345",
+        "snapshot_composer_json_sha256_prefix": "f918b6e5e345",
+        "live_composer_json_sha256_prefix_after_activation": "696502672dcf",
+        "commit_containing_snapshot": "99f9b16",
+        "detected_at": "2026-10-31T16:01:40.885Z",
+        "detection_method": "independent UAPI re-fetch of composer.json (607 bytes) dan perbandingan hash per berkas"
+      },
+      "invalidated_at": "2026-10-31T16:25:00Z",
+      "invalidated_by": "Pakde (audit Release Identity V2)",
+      "action": "tidak dipakai untuk perbandingan aktif; berkas snapshot lama tetap tersimpan di riwayat git untuk audit"
+    }
+  ]
+}

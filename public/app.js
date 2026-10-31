@@ -395,7 +395,9 @@
       const cpanel = report.cpanel || {};
       const evidence = cpanel.evidence;
       setText('#release-connection', `Konektor cPanel/MCP: ${text(cpanel.status, 'blocked')} · ${text(cpanel.detail, 'tanpa keterangan')}${evidence ? ` · docroot ${text(evidence.docroot, 'tidak dicatat')} · observasi ${text(evidence.observedAt, 'tidak ada')}` : ''}`);
-      setText('#release-detail', `Rilis tersedia di disk: ${(approved.availableReleases || []).map(item => `${item.releaseId} (${item.manifest})`).join(', ') || 'tidak ada'}. Read-only: tidak ada deploy, tulis berkas live, migrasi, restart, atau perubahan sistem lisensi.`);
+
+
+      loadIdentity();      setText('#release-detail', `Rilis tersedia di disk: ${(approved.availableReleases || []).map(item => `${item.releaseId} (${item.manifest})`).join(', ') || 'tidak ada'}. Read-only: tidak ada deploy, tulis berkas live, migrasi, restart, atau perubahan sistem lisensi.`);
     } catch {
       setText('#release-state', 'Pemeriksaan rilis gagal. Pastikan Dev Center berjalan lalu pilih Periksa rilis.');
     } finally {
@@ -670,3 +672,38 @@
   loadStatus(); refreshServers();
   setInterval(() => { loadStatus(); refreshServers(); }, 30000);
 })();
+
+async function loadIdentity() {
+  const rows = document.getElementById('identity-rows');
+  if (!rows) return;
+  const fmt = (value, fallback = '—') => (value === null || value === undefined || value === '' ? fallback : String(value));
+  const when = (value) => {
+    if (!value) return 'belum ada';
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('id-ID');
+  };
+  const badge = (value) => `<span class="badge">${fmt(value, 'UNKNOWN')}</span>`;
+  try {
+    const session = await fetch('/api/session').then((response) => response.json());
+    const loaded = await fetch('/api/release-identity', { headers: { 'X-Dev-Token': session.token } });
+    if (!loaded.ok) throw new Error(`HTTP ${loaded.status}`);
+    const identity = await loaded.json();
+    const c = identity.comparison || {};
+    const available = identity.registry?.latestApproved;
+    const candidate = c.live?.candidate;
+    const table = [
+      ['Versi tersedia (approved)', available?.version ? `v${available.version} · ${available.releaseId}` : 'tidak ada rilis approved', available?.version ? 'VERIFIED' : 'UNKNOWN', available?.version ? `disetujui ${when(available.approvedAt)}` : 'tidak ada bukti approval di registry'],
+      ['Terpasang di produksi lokal', c.local?.version ? `v${c.local.version} build ${fmt(c.local.build)}` : 'tidak terbaca', c.local?.identity, `commit ${fmt(c.local?.commit)} · ${fmt(c.local?.confidence)} · ${fmt(c.local?.reason)}`],
+      ['Berjalan di hosting live', `snapshot ${when(c.live?.observedAt)}`, c.live?.identity, fmt(c.live?.reason, 'tanpa keterangan')],
+      ['Update untuk lokal', fmt(c.updateAvailable?.local, 'UNKNOWN'), fmt(c.updateAvailable?.local, 'UNKNOWN'), 'butuh identitas lokal VERIFIED dan rilis approved'],
+      ['Update untuk live', fmt(c.updateAvailable?.live, 'UNKNOWN'), fmt(c.updateAvailable?.live, 'UNKNOWN'), 'butuh identitas live VERIFIED'],
+      ['File drift live', fmt(c.fileDrift, 'UNKNOWN'), fmt(c.fileDrift, 'UNKNOWN'), candidate ? `kandidat ${candidate.releaseId} · ${candidate.matched}/${candidate.compared} berkas (sampled)` : 'tidak ada kandidat'],
+      ['Release mismatch', fmt(c.mismatch, 'UNKNOWN'), fmt(c.mismatch, 'UNKNOWN'), fmt(c.mismatchReason, 'butuh dua identitas VERIFIED')],
+    ];
+    rows.innerHTML = table.map(([question, answer, status, evidence]) => `<tr><td>${question}</td><td>${answer}</td><td>${badge(status)}</td><td>${evidence}</td></tr>`).join('');
+    document.getElementById('identity-checked-at').textContent = `Diperiksa ${when(identity.checkedAt)}`;
+    document.getElementById('identity-detail').textContent = `Registry: ${identity.registry?.counts?.total ?? 0} rilis · ${identity.registry?.counts?.approved ?? 0} approved · ${identity.registry?.counts?.unverified ?? 0} unverified. Snapshot invalid: ${identity.invalidations}. Read-only, tanpa upload manifest.`;
+  } catch (error) {
+    rows.innerHTML = `<tr><td colspan="4">Gagal membaca identitas rilis: ${fmt(error.message, 'kesalahan tidak diketahui')}</td></tr>`;
+  }
+}
