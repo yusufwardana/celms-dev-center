@@ -4,3 +4,9 @@ node_modules/
 *.db-wal
 *.db-shm
 scratch/
+
+# runtime + secret material: never commit
+release-refresh-state.json
+*.env
+.env*
+!.env.example
