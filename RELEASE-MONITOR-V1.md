@@ -175,3 +175,20 @@ Mencampur keduanya akan membuat panel berbohong saat tidak ada rilis approved.
 | 3 alternatif | Pasang `release-manifest.json` di docroot live, lalu baca lewat `fileman-get_file_content` |
 | 4 | Founder menandai satu rilis `approved` |
 | 5 | Bangun rilis baru dari commit yang tercatat, lalu buat manifest dengan `--commit` |
+
+## Auto-refresh 5 menit (v1.1)
+
+- Scheduler `release-refresh.mjs` berjalan di server dashboard: interval 300000 ms, satu proses
+  dalam satu waktu, riwayat 20 pemeriksaan terakhir, state persisten di `release-refresh-state.json`.
+- Snapshot ditulis atomik (`release-cpanel-observation.json`) hanya bila pembacaan lengkap berhasil.
+  Kegagalan tidak menghapus snapshot lama: koneksi jadi `failed`/`unknown`, badge `STALE` muncul.
+- Waktu snapshot (`snapshotFetchedAt`) dan waktu pemeriksaan (`lastCheckAt`) ditampilkan terpisah —
+  "diperiksa sekarang" tidak pernah berarti "bukti baru".
+- Collector `cpanel-collector.mjs` memakai **cPanel API token read-only** (Fileman `get_file_content`
+  + DomainInfo), bukan sesi browser. Timeout 8 detik, satu retry untuk 5xx, token tidak pernah masuk
+  log/snapshot/payload.
+- **Blocker saat ini:** `CELMS_CPANEL_TOKEN` belum tersedia. Mode otomatis melaporkan
+  `not_configured` dan dashboard menampilkan "refresh live otomatis belum aktif". Snapshot manual
+  terakhir tetap dipakai sebagai data historis, bukan bukti baru.
+- FILE DRIFT dan RELEASE MISMATCH tetap dibedakan: tanpa manifest approved + identitas deployment
+  terverifikasi, `mismatch` = UNKNOWN. `routes/web.php` hanya dibaca, tidak disinkronkan.

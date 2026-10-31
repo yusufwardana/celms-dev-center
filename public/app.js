@@ -344,6 +344,15 @@
     setText('#release-state', 'Membaca manifest rilis, build lokal, dan header hosting…');
     try {
       const report = await request('/api/release-monitor');
+
+      const refresh = report.refresh || {};
+      const stamp = value => value ? new Date(value).toLocaleString('id-ID') : 'belum ada';
+      const staleLabel = refresh.stale ? 'STALE' : (refresh.snapshotFetchedAt ? 'FRESH' : 'UNKNOWN');
+      const freshness = $('#release-freshness');
+      if (freshness) {
+        freshness.textContent = `Snapshot live: ${stamp(refresh.snapshotFetchedAt)} · pemeriksaan terakhir: ${stamp(refresh.lastCheckAt)} · koneksi: ${String(refresh.connection || 'unknown').toUpperCase()} · ${staleLabel}${refresh.automatic === false ? ' · refresh live otomatis belum aktif (token cPanel belum tersedia)' : ''}${refresh.lastError ? ` · ${refresh.lastError}` : ''}`;
+        freshness.dataset.state = refresh.stale ? 'stale' : (refresh.connection || 'unknown');
+      }
       const rows = $('#release-rows');
       rows.replaceChildren();
       const approved = report.latestApproved || {};

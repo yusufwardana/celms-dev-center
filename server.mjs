@@ -6,6 +6,8 @@ import { InstanceRegistry } from './instance-registry.mjs';
 import { buildDriftReport, collectFileManifest } from './drift.mjs';
 import { HistoryStore } from './history.mjs';
 import { buildReleaseReport, fileCpanelEvidenceProvider } from './release-monitor.mjs';
+import { createReleaseRefresher } from './release-refresh.mjs';
+import { collectCpanelSnapshot, collectorConfigFromEnv } from './cpanel-collector.mjs';
 import { ProcessRunner } from './process.mjs';
 import { resolveWorkspaceSettings } from './settings.mjs';
 import os from 'node:os';
@@ -201,6 +203,15 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
   // Release Monitor v1 — read-only, tanpa refresh otomatis selama akses live belum terverifikasi.
   const releasesRoot = process.env.CELMS_RELEASES_PATH || path.resolve(root, '../celms-releases');
   const cpanelObservationPath = path.join(root, 'release-cpanel-observation.json');
+  const releaseRefresher = createReleaseRefresher({
+    collect: () => collectCpanelSnapshot({ config: collectorConfigFromEnv() }),
+    snapshotPath: cpanelObservationPath,
+    statePath: path.join(root, 'release-refresh-state.json'),
+    configured: Boolean(collectorConfigFromEnv().token),
+    log: (line, level) => { try { (level === 'warn' ? console.warn : console.log)(line); } catch {} },
+  });
+  releaseRefresher.loadState().catch(() => {});
+  releaseRefresher.start();
   let releaseReport = null;
   let releasePromise = null;
   const getReleaseReport = (force = false) => {
@@ -236,7 +247,13 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
       if (req.method === 'GET' && (req.url === '/api/release-monitor' || req.url.startsWith('/api/release-monitor?'))) {
         const force = new URL(req.url, 'http://127.0.0.1').searchParams.get('force') === '1';
         if (force && !authorized(req)) return send(403, { error: 'Pemeriksaan paksa membutuhkan token sesi.' });
-        return send(200, await getReleaseReport(force));
+        const report = await getReleaseReport(force);
+        return send(200, { ...report, refresh: releaseRefresher.state() });
+      }
+      if (req.method === 'GET' && req.url === '/api/release-refresh') return send(200, releaseRefresher.state());
+      if (req.method === 'POST' && req.url === '/api/release-refresh') {
+        if (!authorized(req)) return send(403, { error: 'Refresh manual membutuhkan token sesi.' });
+        return send(200, await releaseRefresher.runOnce({ trigger: 'manual' }));
       }
       if (req.method === 'GET' && req.url === '/api/sync-observation') {
         try {
