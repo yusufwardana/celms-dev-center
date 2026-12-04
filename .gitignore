@@ -10,3 +10,4 @@ release-refresh-state.json
 *.env
 .env*
 !.env.example
+nul
