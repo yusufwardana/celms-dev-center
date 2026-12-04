@@ -26,6 +26,38 @@ function assertNoSecrets(value, label, depth = 0) {
   }
 }
 
+const FORBIDDEN_ROOT_PREFIXES = [
+  'C:\\Windows', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData',
+  'C:\\Users\\Default', 'C:\\$Recycle.Bin', 'C:\\System Volume Information',
+];
+const SENSITIVE_ROOT_SEGMENTS = [
+  '\\drivers\\etc', '\\system32', '\\.ssh', '\\.aws', '\\.gnupg',
+  '\\appdata\\local\\hermes', '\\hermes\\secrets', '\\secrets',
+];
+
+/**
+ * root_path hanya boleh menunjuk ke folder proyek yang wajar diperiksa.
+ * Menolak path sistem, folder rahasia, dotfile tersembunyi, dan path yang
+ * bukan absolut — supaya registry tidak bisa dipakai membaca isi disk lain.
+ */
+function assertSafeRootPath(rootPath) {
+  if (rootPath.includes('..')) throw new Error('root_path tidak boleh mengandung ..');
+  if (!path.isAbsolute(rootPath)) throw new Error('root_path harus path absolut.');
+  const normalized = path.resolve(rootPath);
+  const lower = normalized.toLowerCase();
+  if (lower === path.parse(normalized).root.toLowerCase()) throw new Error('root_path tidak boleh menunjuk root drive.');
+  if (FORBIDDEN_ROOT_PREFIXES.some(prefix => lower === prefix.toLowerCase() || lower.startsWith(prefix.toLowerCase() + '\\'))) {
+    throw new Error('root_path menunjuk folder sistem yang tidak diperiksa dashboard.');
+  }
+  if (SENSITIVE_ROOT_SEGMENTS.some(segment => lower.includes(segment.toLowerCase()))) {
+    throw new Error('root_path menunjuk folder sensitif yang tidak diperiksa dashboard.');
+  }
+  if (normalized.split(/[\\/]/).some(part => part.startsWith('.') && part.length > 1)) {
+    throw new Error('root_path tidak boleh berada di dalam folder tersembunyi.');
+  }
+  return normalized;
+}
+
 function normalizeInstance(input) {
   if (!input || typeof input !== 'object') throw new Error('Instance harus berupa objek.');
   assertNoSecrets(input, 'Instance');
@@ -47,7 +79,7 @@ function normalizeInstance(input) {
 
   const rootPath = input.root_path === undefined || input.root_path === null ? null : String(input.root_path).trim();
   if (!rootPath && accessMethod === 'filesystem') throw new Error('root_path wajib untuk access_method filesystem.');
-  if (rootPath && rootPath.includes('..')) throw new Error('root_path tidak boleh mengandung ..');
+  if (rootPath) assertSafeRootPath(rootPath);
 
   if (!rootPath && !baseUrl) throw new Error('Isi root_path atau base_url agar instance dapat diperiksa.');
 

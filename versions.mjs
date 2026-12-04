@@ -40,12 +40,45 @@ export function mergeHostingObservation(live, observation) {
   };
 }
 
-export async function versionReport(projectPath) {
+export async function hostingInstalledVersion(config, fetcher = fetch) {
+  if (!config?.host || !config?.user || !config?.token || !config?.appRoot) return null;
+  try {
+    const endpoint = new URL('/execute/Fileman/get_file_content', config.host);
+    endpoint.searchParams.set('dir', config.appRoot.replace(/\/$/, '') + '/storage/app');
+    endpoint.searchParams.set('file', 'installed-release.json');
+    endpoint.searchParams.set('from_charset', 'UTF-8');
+    endpoint.searchParams.set('to_charset', 'UTF-8');
+    const response = await fetcher(endpoint, { headers: { Authorization: `cpanel ${config.user}:${config.token}` }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const result = await response.json();
+    if (result.status !== 1 || typeof result.data?.content !== 'string' || result.data.content.length > 8192) return null;
+    const release = JSON.parse(result.data.content);
+    if (!/^\d+\.\d+\.\d+$/.test(release.version || '') || (release.build != null && !/^[A-Za-z0-9._+-]{1,80}$/.test(release.build))) return null;
+    return { version: release.version, build: release.build || null, releaseDate: release.installed_at || release.released_at || null,
+      checkedAt: new Date().toISOString(), verified: true, source: 'Identitas rilis hosting · cPanel',
+      detail: 'Identitas rilis terpasang dibaca langsung dari storage/app/installed-release.json melalui cPanel.' };
+  } catch { return null; }
+}
+
+export async function versionReport(projectPath, fetcher = fetch, installedVersionReader = null) {
   let local;
   try { local = parseVersionDefaults(await readFile(path.join(projectPath, 'config/version.php'), 'utf8')); }
   catch { local = { version: null, build: null, releaseDate: null, verified: false, source: 'Penanda versi lokal tidak ditemukan' }; }
+  try {
+    const release = JSON.parse(await readFile(path.join(projectPath, 'storage/app/installed-release.json'), 'utf8'));
+    if (!/^\d+\.\d+\.\d+$/.test(release.version || '')) throw new Error('Identitas rilis tidak valid');
+    local = { version: release.version, build: release.build || null,
+      releaseDate: release.released_at || release.installed_at || null,
+      verified: true, source: 'Identitas rilis lokal · storage/app/installed-release.json' };
+  } catch (error) {
+    if (error.code !== 'ENOENT') local = { ...local, verified: false, source: 'Identitas rilis lokal tidak valid' };
+  }
   let observation;
   try { observation = JSON.parse(await readFile(new URL('./hosting-observation.json', import.meta.url), 'utf8')); } catch { observation = null; }
-  const hosting = mergeHostingObservation(await hostingVersion(), observation);
+  let live = await hostingVersion(fetcher);
+  if (!live.verified && installedVersionReader) {
+    try { const installed = await installedVersionReader(); if (installed) live = { ...live, ...installed }; } catch {}
+  }
+  const hosting = mergeHostingObservation(live, observation);
   return { local, hosting, comparison: compareVersions(local, hosting), checkedAt: new Date().toISOString() };
 }

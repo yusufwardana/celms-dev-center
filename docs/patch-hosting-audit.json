@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-11-02T04:48:09.645Z",
+  "mode": "read-only",
+  "files": [
+    {
+      "path": "config/version.php",
+      "http": 200,
+      "readable": true,
+      "sha256": "44c067f37df9f6a0d5190c582165d62d19b2e7a9b648fc0cae3a54f19c9c42ee"
+    },
+    {
+      "path": "app/Services/SystemUpdateService.php",
+      "http": 200,
+      "readable": true,
+      "sha256": "c6ac3d9508427ad344b3689e27809fbcd9263cf1059eabe621ef771dcb748a82"
+    },
+    {
+      "path": "app/Http/Controllers/System/SystemUpdateController.php",
+      "http": 200,
+      "readable": true,
+      "sha256": "5654475d62a6b2f9351af751be3342234e3cad95b8d9a1bd0da19eada8f84cf4"
+    },
+    {
+      "path": "config/cache.php",
+      "http": 200,
+      "readable": true,
+      "sha256": "b99f9b98e1d8ae48adf646ccc61512c8b18b0a5509877a78e1d4c2c76c457d9a"
+    },
+    {
+      "path": "composer.json",
+      "http": 200,
+      "readable": true,
+      "sha256": "f918b6e5e345bd61f3ae1f9617517b939e27c5fcbfb6a8758f4d50d7b884c792"
+    }
+  ],
+  "findings": {
+    "versionDefault": "1.1",
+    "signature": true,
+    "baseline": false,
+    "persistentVersion": false,
+    "rollback": true
+  }
+}

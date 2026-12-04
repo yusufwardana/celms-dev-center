@@ -1,5 +1,11 @@
+import { resolveRuntimeCommand, classifyDiagnostic } from './runtime-command.mjs';
+import { workspaceEvidence } from './workspace-evidence.mjs';
+import { captureHostingBaseline } from './hosting-baseline.mjs';
+import { patchRoutes } from './patch-api.mjs';
+import { landingPackageRoutes } from './landing-package-api.mjs';
+import { commitMonitor } from './git-monitor.mjs';
 import http from 'node:http';
-import { hostingUrl, versionReport } from './versions.mjs';
+import { hostingUrl, versionReport, hostingInstalledVersion } from './versions.mjs';
 import { normalizeSyncObservation, probeSnapshot } from './sync-observation.mjs';
 import { observeLocalInstance } from './instance-connector.mjs';
 import { InstanceRegistry } from './instance-registry.mjs';
@@ -56,12 +62,29 @@ const commands = {
   audit: ['composer', ['--no-plugins', '--no-scripts', 'audit', '--locked', '--format=json', '--no-interaction']],
 };
 
+const NON_SECRET_ENV_KEYS = new Set([
+  'APP_ENV', 'APP_DEBUG', 'APP_NAME', 'APP_URL', 'APP_LOCALE', 'APP_FALLBACK_LOCALE', 'APP_TIMEZONE',
+  'DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_COLLATION', 'DB_CHARSET',
+  'CACHE_STORE', 'CACHE_PREFIX', 'QUEUE_CONNECTION', 'SESSION_DRIVER', 'SESSION_LIFETIME',
+  'SESSION_ENCRYPT', 'SESSION_DOMAIN', 'SESSION_SECURE_COOKIE', 'BROADCAST_CONNECTION',
+  'FILESYSTEM_DISK', 'LOG_CHANNEL', 'LOG_LEVEL', 'MAIL_MAILER', 'MAIL_HOST', 'MAIL_PORT',
+  'MAIL_ENCRYPTION', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME', 'REDIS_HOST', 'REDIS_PORT',
+  'VITE_APP_NAME',
+]);
+
 export function redact(input) {
   return String(input)
     .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/(authorization\s*[:=]\s*)(?:bearer\s+|basic\s+)?[^\s,;]+/gi, '$1[REDACTED]')
-    .replace(/(["']?(?:[\w-]*(?:password|passwd|secret|token|api[_-]?key|app_key|private_key)[\w-]*)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}]+)/gi, '$1[REDACTED]')
-    .replace(/([a-z]+:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[REDACTED]@');
+    // Baris gaya .env: nilai dibuang kecuali kunci sudah dikenal tidak sensitif.
+    // Ini menutup alias seperti DB_PASS, MAIL_PASS, AWS_ACCESS_KEY_ID.
+    .replace(/^(\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(.*)$/gm, (line, indent, key, sep, value) => {
+      if (!value.trim()) return line;
+      if (NON_SECRET_ENV_KEYS.has(key.toUpperCase())) return line;
+      return `${indent}${key}${sep}[REDACTED]`;
+    })
+    .replace(/(["']?(?:[\w-]*(?:password|passwd|secret|token|api[_-]?key|app_key|private_key|access[_-]?key|credential|jwt|pass)[\w-]*)[\"']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}]+)/gi, '$1[REDACTED]')
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[REDACTED]@');
 }
 
 async function exists(target) {
@@ -89,7 +112,9 @@ function readBody(req, limit = 8192) {
   });
 }
 
-function run(executable, args, cwd, timeout = 10000) {
+function run(executable, args, cwd, timeout = 10000, php = 'php') {
+  const resolved = resolveRuntimeCommand(executable, args, { php });
+  executable = resolved.command; args = resolved.args;
   return new Promise(resolve => {
     let output = '';
     let done = false;
@@ -136,25 +161,25 @@ async function checkHttps(baseUrl) {
   }
 }
 
-export async function snapshot(projectPath = defaultProject) {
+export async function snapshot(projectPath = defaultProject, runtimeSettings = {}) {
   const manifest = await jsonFile(path.join(projectPath, 'composer.json'));
   const lock = await jsonFile(path.join(projectPath, 'composer.lock'));
   const [git, branch, ...runtimeResults] = await Promise.all([
     run('git', ['status', '--short', '--untracked-files=normal'], projectPath),
     run('git', ['branch', '--show-current'], projectPath),
-    ...['php', 'node', 'composer', 'git'].map(tool => run(tool, ['--version'], projectPath)),
+    ...[runtimeSettings.php || 'php', 'node', runtimeSettings.composer || 'composer', 'git'].map(tool => run(tool, ['--version'], projectPath, 10000, runtimeSettings.php || 'php')),
   ]);
   const checks = await Promise.all([
     ['Artisan', 'artisan'], ['Dependency PHP terpasang', 'vendor/autoload.php'],
     ['Konfigurasi lokal tersedia', '.env'], ['Manifest Composer', 'composer.json'],
-    ['Manifest frontend', 'package.json'], ['Direktori log', 'storage/logs'],
+    ['Direktori log', 'storage/logs'],
   ].map(async ([name, relative]) => {
     const ok = await exists(path.join(projectPath, relative));
     return { name, ok, detail: ok ? `${relative} tersedia${relative === '.env' ? ' (isi tidak dibaca)' : ''}` : `${relative} tidak ditemukan` };
   }));
   checks.push({ name: 'Git repository', ok: git.ok, detail: git.ok ? 'Status working tree berhasil dibaca; tanpa commit/pull.' : git.output });
-  checks.push({ name: 'Database & queue', ok: false, detail: 'Belum diverifikasi. Dashboard tidak membaca kredensial atau menyambung database.' });
-  checks.push({ name: 'Pengaman test', ok: false, detail: 'Eksekusi test dikunci untuk menghindari perubahan database tanpa pemeriksaan isolasi.' });
+  checks.push({ name: 'Database & queue', ok: null, detail: 'Belum diverifikasi. Dashboard tidak membaca kredensial atau menyambung database.' });
+  checks.push({ name: 'Pengaman test', ok: true, detail: 'Validasi tersedia di Patch Update dengan pemeriksaan database tes terisolasi.' });
   const dependencies = [
     ...(lock.packages || []).map(item => ({ name: item.name, version: item.version, scope: manifest.require?.[item.name] ? 'Direct · lock' : 'Transitive · lock' })),
     ...(lock['packages-dev'] || []).map(item => ({ name: item.name, version: item.version, scope: manifest['require-dev']?.[item.name] ? 'Dev direct · lock' : 'Dev transitive · lock' })),
@@ -172,7 +197,7 @@ export async function snapshot(projectPath = defaultProject) {
   };
 }
 
-export function createServer({ projectPath = defaultProject, dataDirectory = null, env = process.env, settingsOverride = null, historyOverride = null } = {}) {
+export function createServer({ projectPath = defaultProject, dataDirectory = null, env = process.env, settingsOverride = null, historyOverride = null, captureHostingOverride = null, observationPath = path.join(root, 'sync-observation.json') } = {}) {
   const token = randomBytes(32).toString('hex');
   const settings = settingsOverride || resolveWorkspaceSettings(env, projectPath);
   const activeProject = settings.projectRoot;
@@ -200,6 +225,9 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
     const provided = String(req.headers['x-dev-token'] || '');
     return Buffer.byteLength(provided) === Buffer.byteLength(token) && timingSafeEqual(Buffer.from(provided), Buffer.from(token));
   };
+  const patchData = env.CELMS_PATCH_DATA || path.join(dataDirectory || path.join(os.tmpdir(), 'CELMS-Dev-Center'), 'patches');
+  const handleLandingPackage = landingPackageRoutes({ projectRoot: activeProject, dataRoot: patchData, privateKeyPath: env.CELMS_PATCH_PRIVATE_KEY || path.join(patchData, 'keys', 'update-private.pem'), authorized, php: settings.php });
+  const handlePatch = patchRoutes({ projectRoot: activeProject, dataRoot: patchData, privateKeyPath: env.CELMS_PATCH_PRIVATE_KEY || path.join(patchData, 'keys', 'update-private.pem'), baselineImportRoot: env.CELMS_RELEASES_PATH || path.resolve(root, '../celms-releases'), authorized, captureHosting: captureHostingOverride || (collectorConfigFromEnv().token ? (onProgress) => captureHostingBaseline({ config: collectorConfigFromEnv(), releaseRoot: env.CELMS_RELEASES_PATH || path.resolve(root, '../celms-releases'), baselineRoot: path.join(patchData, 'baselines'), id: 'hosting-' + new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0,17), onProgress }) : null) });
   const runner = new ProcessRunner(activeProject);
   const jobs = store ? store.jobs : [];
   const managedServers = [];
@@ -210,7 +238,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
   let versionPromise;
   const getVersions = () => {
     if (versions && Date.now() - Date.parse(versions.checkedAt) < 60000) return Promise.resolve(versions);
-    if (!versionPromise) versionPromise = versionReport(activeProject).then(value => { versions = value; return value; }).finally(() => { versionPromise = null; });
+    if (!versionPromise) versionPromise = versionReport(activeProject, fetch, () => hostingInstalledVersion(collectorConfigFromEnv())).then(value => { versions = value; return value; }).finally(() => { versionPromise = null; });
     return versionPromise;
   };
   let cached;
@@ -218,7 +246,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
   let pendingSnapshot;
   const getSnapshot = () => {
     if (cached && Date.now() - cachedAt < 10000) return Promise.resolve(cached);
-    if (!pendingSnapshot) pendingSnapshot = snapshot(activeProject).then(value => { cached = value; cachedAt = Date.now(); return value; }).finally(() => { pendingSnapshot = null; });
+    if (!pendingSnapshot) pendingSnapshot = snapshot(activeProject, settings).then(value => { cached = value; cachedAt = Date.now(); return value; }).finally(() => { pendingSnapshot = null; });
     return pendingSnapshot;
   };
   // Release Monitor v1 — read-only, tanpa refresh otomatis selama akses live belum terverifikasi.
@@ -250,6 +278,13 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
     }
     return releasePromise;
   };
+  let workspaceCache = null;
+  let workspacePending = null;
+  const getWorkspace = () => {
+    if (workspaceCache && Date.now() - Date.parse(workspaceCache.checkedAt) < 10000) return Promise.resolve(workspaceCache);
+    if (!workspacePending) workspacePending = workspaceEvidence({ projectRoot: activeProject, dataRoot: patchData }).then(value => { workspaceCache = value; return value; }).finally(() => { workspacePending = null; });
+    return workspacePending;
+  };
   const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -261,11 +296,25 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
     if (!allowedHosts.includes(req.headers.host) || (req.headers.origin && !allowedHosts.map(host => `http://${host}`).includes(req.headers.origin)) || req.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: 'Akses hanya dari dashboard lokal.' });
     try {
       if (req.method === 'GET' && req.url === '/api/session') return send(200, { token });
+      if (req.method === 'GET' && (req.url === '/api/git-monitor' || req.url.startsWith('/api/git-monitor?'))) {
+        const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const repository = query.get('repository') || 'celms';
+        if (!['celms', 'dev-center'].includes(repository)) return send(400, { error: 'Repositori tidak dikenal.' });
+        try { return send(200, await commitMonitor(repository === 'celms' ? activeProject : root, query.get('commit'))); }
+        catch { return send(400, { error: 'Git belum dapat dibaca. Periksa repositori dan ID commit, lalu coba lagi.' }); }
+      }
       if (req.method === 'GET' && (req.url === '/api/status' || req.url.startsWith('/api/status?'))) return send(200, { project: await getSnapshot(), settings: { projectRoot: settings.projectRoot, php: settings.php, composer: settings.composer, sources: settings.sources, warnings: settings.warnings }, jobs, actions, servers: managedServers, active: runner.active() });
+      if (await handlePatch(req, res, send)) return;
+      if (await handleLandingPackage(req, res, send)) return;
       if (req.method === 'GET' && req.url === '/api/jobs') return send(200, jobs);
       if (req.method === 'GET' && req.url === '/api/audit') return send(200, audit());
       if (req.method === 'GET' && req.url === '/api/servers') return send(200, { servers: managedServers, active: runner.active(), lastTimeoutError });
-      if (req.method === 'GET' && req.url === '/api/versions') return send(200, await getVersions());
+      if (req.method === 'GET' && req.url === '/api/workspace') return send(200, await getWorkspace());
+      if (req.method === 'GET' && req.url === '/api/versions') {
+        const report = await getVersions(); const workspace = await getWorkspace();
+        const hosting = workspace.hosting && !report.hosting.verified ? { ...report.hosting, version: workspace.hosting.version, verified: false, source: 'Snapshot versi terpasang di hosting', detail: 'Snapshot diambil ' + workspace.hosting.observedAt + '; bukan pemeriksaan runtime saat ini.' } : report.hosting;
+        return send(200, { ...report, hosting, workspace });
+      }
       if (req.method === 'GET' && (req.url === '/api/release-monitor' || req.url.startsWith('/api/release-monitor?'))) {
         const force = new URL(req.url, 'http://127.0.0.1').searchParams.get('force') === '1';
         if (force && !authorized(req)) return send(403, { error: 'Pemeriksaan paksa membutuhkan token sesi.' });
@@ -306,7 +355,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
       }
       if (req.method === 'GET' && req.url === '/api/sync-observation') {
         try {
-          const observation = JSON.parse(await readFile(path.join(root, 'sync-observation.json'), 'utf8'));
+          const observation = JSON.parse(await readFile(observationPath, 'utf8'));
           const probe = probeSnapshot(observation.codeSnapshot?.path);
           return send(200, normalizeSyncObservation({
             ...observation,
@@ -450,7 +499,8 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
         jobs.unshift(job);
         const [executable, args] = commands[payload.action];
         const resolvedExecutable = executable === 'php' ? settings.php : executable === 'composer' ? settings.composer : executable;
-        const handle = runner.start({ command: resolvedExecutable, args, timeoutMs: 90000, category: 'diagnostic', label: payload.action });
+        const resolved = resolveRuntimeCommand(resolvedExecutable, args, { php: settings.php });
+        const handle = runner.start({ command: resolved.command, args: resolved.args, timeoutMs: 90000, category: 'diagnostic', label: payload.action });
         handle.child.stdout.on('data', chunk => { job.output = redact(`${job.output}\n${chunk}`).slice(-64000); });
         handle.child.stderr.on('data', chunk => { job.output = redact(`${job.output}\n${chunk}`).slice(-64000); });
         handle.child.on('error', error => {
@@ -459,7 +509,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
         });
         handle.child.on('close', code => {
           if (job.status !== 'running') return;
-          Object.assign(job, { status: code === 0 ? 'success' : 'failed', output: redact(job.output || '(Tidak ada output)').slice(0, 64000), exitCode: code, finishedAt: new Date().toISOString() });
+          Object.assign(job, { ...classifyDiagnostic(payload.action, code, job.output || ''), output: redact(job.output || '(Tidak ada output)').slice(0, 64000), exitCode: code, finishedAt: new Date().toISOString() });
           try { store?.record(job, 'finished'); }
           catch {
             persistenceError = 'Penyimpanan riwayat gagal. Restart setelah memperbaiki ruang/izin data lokal; jangan mengulang task sebelum memeriksa hasilnya.';
@@ -520,7 +570,7 @@ export function createServer({ projectPath = defaultProject, dataDirectory = nul
         if (!result.killed) return send(404, { error: result.detail || 'Proses tidak ditemukan.' });
         return send(200, result);
       }
-      const assets = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'] };
+      const assets = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/git-monitor.js': ['git-monitor.js', 'text/javascript'], '/update-notification.js': ['update-notification.js', 'text/javascript'], '/landing-package.js': ['landing-package.js', 'text/javascript'] };
       if (req.method === 'GET' && Object.hasOwn(assets, req.url)) {
         const [name, type] = assets[req.url];
         const content = await readFile(path.join(root, 'public', name));

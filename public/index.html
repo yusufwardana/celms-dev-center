@@ -1,88 +1,720 @@
 <!doctype html>
 <html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>CELMS Dev Center</title>
-  <link rel="stylesheet" href="/app.css">
-  <script src="/app.js" defer></script>
-</head>
-<body>
-<a class="skip-link" href="#main">Lewati navigasi</a>
-<div class="shell">
-  <aside class="sidebar">
-    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">C</span><span>CELMS<strong>Dev Center</strong></span></a>
-    <nav aria-label="Navigasi utama">
-      <button type="button" data-panel="overview" aria-current="page">Overview</button>
-      <button type="button" data-panel="versions">Versi Lokal &amp; Hosting</button>
-      <button type="button" data-panel="release">Release Monitor</button>
-      <button type="button" data-panel="sync">Sinkronisasi</button>
-      <button type="button" data-panel="instances">Instances</button>
-      <button type="button" data-panel="project">Project &amp; Git</button>
-      <button type="button" data-panel="dependencies">Dependencies</button>
-      <button type="button" data-panel="diagnostics">Diagnostics</button>
-      <button type="button" data-panel="history">Task history</button>
-    </nav>
-    <div class="sidebar-note"><strong>Lingkungan pengembangan</strong><p>Pantau proyek dan jalankan pemeriksaan yang tersedia. Tidak ada perintah upgrade atau perubahan kode.</p></div>
-      <section aria-label="Server lokal"><h2>Server lokal</h2><p id="server-summary" class="privacy-note">Belum ada server terkelola.</p><div class="filter-row"><label for="server-port">Port<input id="server-port" inputmode="numeric" value="8000" autocomplete="off"></label><button id="server-start" class="button" type="button">Mulai</button><button id="server-stop" class="button secondary" type="button">Hentikan</button></div><p class="privacy-note">Preset artisan serve loopback. Port sibuk tidak diambil alih.</p></section>
-  </aside>
-  <div class="workspace">
-    <header class="topbar"><span>Workspace / CELMS</span><span class="local-badge">Hanya lokal · 127.0.0.1:4310</span></header>
-    <main id="main" tabindex="-1">
-      <div class="page-heading"><div><h1 id="page-title">Kesiapan proyek</h1><p id="page-description">Periksa kondisi lingkungan sebelum mulai bekerja.</p></div><button id="refresh" class="button secondary" type="button">Perbarui data</button></div>
-      <div id="notice" class="notice" role="status" aria-live="polite">Memuat kondisi proyek…</div>
-      <section id="panel-overview" aria-labelledby="page-title">
-        <div class="readiness"><div><span id="readiness-label" class="status-label">Menunggu pemeriksaan</span><h2 id="readiness-title">Kondisi proyek belum diketahui</h2><p id="readiness-detail">Data ditampilkan langsung dari pemeriksaan lokal, bukan estimasi.</p></div><button class="button" type="button" data-action="diagnose" disabled>Jalankan diagnosis</button></div>
-        <div class="section-heading"><h2>Ringkasan lingkungan</h2><span id="scanned-at">Belum dipindai</span></div>
-        <dl class="summary"><div><dt>Proyek</dt><dd id="project-name">Belum tersedia</dd></div><div><dt>Branch aktif</dt><dd id="project-branch">Belum tersedia</dd></div><div><dt>Perubahan lokal</dt><dd id="project-changes">Belum tersedia</dd></div><div><dt>Workspace</dt><dd id="project-workspace" class="mono">Belum tersedia</dd></div><div><dt>Executable</dt><dd id="project-executables">Belum tersedia</dd></div></dl>
-        <div class="section-heading"><h2>Aksi cepat</h2><span>Hanya perintah yang diizinkan server</span></div>
-        <div id="actions" class="actions"><p class="empty">Memuat daftar aksi…</p></div>
-        <div class="section-heading"><h2>Perlu perhatian</h2><button type="button" class="text-button" data-panel="diagnostics">Buka diagnostics</button></div><div id="attention" class="surface"></div>
-      </section>
-      <section id="panel-versions" aria-labelledby="page-title" hidden><div class="section-heading"><h2>Perbandingan rilis CELMS</h2><button id="refresh-versions" class="button secondary" type="button">Periksa versi</button></div><p id="version-comparison" class="notice" role="status">Pilih Periksa versi untuk membaca penanda lokal dan hosting.</p><div class="table-wrap"><table><caption>Versi aplikasi, bukan versi Laravel atau bukti kesamaan file deployment.</caption><thead><tr><th scope="col">Informasi</th><th scope="col">Lokal</th><th scope="col">Hosting</th></tr></thead><tbody id="version-rows"></tbody></table></div><p id="version-detail" class="privacy-note">Hosting: https://perpus.smanegeri1nguntoronadi.sch.id/ · Pemeriksaan hanya-baca, tanpa login atau deployment.</p><p class="privacy-note">Hosting perlu menyediakan X-CELMS-Version, X-CELMS-Build, dan X-CELMS-Release-Date agar versi rilis dapat dibaca otomatis. Default kode lokal dapat berbeda dari runtime karena APP_VERSION, APP_BUILD, atau cache konfigurasi. Tidak ada isi .env yang dibaca.</p></section>
-      <section id="panel-release" aria-labelledby="page-title" hidden>
-        <div class="section-heading"><h2>Status rilis CELMS</h2><button id="refresh-release" class="button secondary" type="button">Periksa rilis</button></div>
-        <p id="release-freshness" class="notice" role="status">Snapshot: belum ada · pemeriksaan terakhir: belum ada · koneksi: UNKNOWN</p>
-        <p id="release-state" class="notice" role="status">Pilih Periksa rilis untuk membaca manifest, build lokal, dan penanda live.</p>
-        <div class="table-wrap"><table><caption>Manifest approved, build lokal, dan versi live. Identitas live tanpa header bertanda tangan selalu UNVERIFIED.</caption><thead><tr><th scope="col">Item</th><th scope="col">Nilai</th></tr></thead><tbody id="release-rows"></tbody></table></div>
-        <div class="section-heading"><h2>Dimensi perbandingan</h2><span id="release-checked-at">Belum diperiksa</span></div>
-        <div class="table-wrap"><table><caption>Setiap dimensi hanya MATCH bila dua sisi punya bukti. Tanpa bukti, veredict UNKNOWN.</caption><thead><tr><th scope="col">Dimensi</th><th scope="col">Manifest</th><th scope="col">Aktual</th><th scope="col">Verdict</th></tr></thead><tbody id="release-dimensions"></tbody></table></div>
-        <p id="release-detail" class="privacy-note">Read-only: tidak ada deploy, tulis berkas live, migrasi, restart, atau perubahan sistem lisensi.</p>
-        <p id="release-connection" class="privacy-note">Konektor cPanel/MCP: belum diperiksa.</p>
-        <div class="section-heading"><h2>Release Identity V2</h2><span id="identity-checked-at">Belum diperiksa</span></div>
-        <div class="table-wrap"><table><caption>Tersedia vs lokal vs live. VERIFIED hanya bila bukti independen mencukupi; selain itu UNVERIFIED.</caption><thead><tr><th scope="col">Pertanyaan</th><th scope="col">Jawaban</th><th scope="col">Status</th><th scope="col">Bukti</th></tr></thead><tbody id="identity-rows"></tbody></table></div>
-        <p id="identity-detail" class="privacy-note">Read-only. Tidak ada upload manifest, deploy, sinkronisasi berkas, atau perubahan live.</p>
-      </section>
-      <section id="panel-sync" aria-labelledby="page-title" hidden><div class="section-heading"><h2>Status sinkronisasi production</h2><button id="refresh-sync" class="button secondary" type="button">Periksa status</button></div><p id="sync-state" class="notice" role="status">Pilih Periksa status untuk membaca observasi sinkronisasi terakhir.</p><div class="table-wrap"><table><caption>Status unduhan, salinan lokal, dan provenance observasi. Read-only.</caption><thead><tr><th scope="col">Item</th><th scope="col">Nilai</th></tr></thead><tbody id="sync-rows"></tbody></table></div><p id="sync-detail" class="privacy-note">Observasi read-only dari Hermes. Dashboard tidak menyimpan kredensial, tidak mengunduh otomatis, dan tidak menyentuh database production.</p></section>
-      <section id="panel-project" aria-labelledby="page-title" hidden><div class="surface"><h2>Repositori lokal</h2><dl class="details"><dt>Nama proyek</dt><dd id="git-name">Belum tersedia</dd><dt>Lokasi</dt><dd id="git-path" class="mono">Belum tersedia</dd><dt>Branch</dt><dd id="git-branch">Belum tersedia</dd></dl></div><div class="section-heading"><h2>Perubahan working tree</h2></div><ul id="changes" class="plain-list surface"></ul></section>
-      <section id="panel-dependencies" aria-labelledby="page-title" hidden><div class="filter-row"><label for="dependency-search">Cari dependensi<input id="dependency-search" type="search" placeholder="Nama, versi, atau scope" autocomplete="off"></label><span id="dependency-count" role="status"></span></div><div class="table-wrap"><table><caption class="sr-only">Dependensi yang terdeteksi</caption><thead><tr><th scope="col">Paket</th><th scope="col">Versi</th><th scope="col">Scope</th></tr></thead><tbody id="dependencies"></tbody></table></div></section>
-      <section id="panel-diagnostics" aria-labelledby="page-title" hidden><div class="section-heading"><h2>Pemeriksaan proyek</h2></div><div id="checks" class="surface"></div><div class="section-heading"><h2>Runtime &amp; alat lokal</h2></div><div id="runtime" class="surface"></div><p class="privacy-note">Log mentah sengaja disembunyikan demi privasi. Hanya hasil pemeriksaan dan output tugas yang ditampilkan.</p><div class="section-heading"><h2>Output tugas terbaru</h2></div><div id="latest-output"></div></section>
-      <section id="panel-history" aria-labelledby="page-title" hidden><p class="privacy-note">Tugas baru disimpan secara lokal setelah pembaruan ini. Riwayat sesi lama yang hanya berada di memori tidak dapat dipulihkan. Status terinterupsi tidak membuktikan proses lama sudah berhenti.</p><div id="job-history"></div><div class="section-heading"><h2>Catatan aktivitas</h2><button id="refresh-audit" class="button secondary" type="button">Muat aktivitas</button></div><p id="audit-state" role="status">Catatan mulai, selesai, dan pemulihan tugas. Bukan audit tahan manipulasi.</p><div class="table-wrap"><table><thead><tr><th scope="col">Waktu</th><th scope="col">Tugas</th><th scope="col">Peristiwa</th><th scope="col">Status</th></tr></thead><tbody id="audit-rows"></tbody></table></div></section>
-      <section id="panel-instances" aria-labelledby="page-title" hidden>
-        <div class="section-heading"><h2>Registry instance CELMS</h2><button id="refresh-instances" class="button secondary" type="button">Muat instances</button></div>
-        <p id="instances-state" class="notice" role="status">Pilih Muat instances untuk membaca registry lokal.</p>
-        <div class="table-wrap"><table><caption>Status observasi berasal dari pemeriksaan nyata. Instance tanpa observasi ditandai unknown, bukan sehat.</caption><thead><tr><th scope="col">Instance</th><th scope="col">Environment</th><th scope="col">Akses</th><th scope="col">Observasi</th><th scope="col">Koneksi</th><th scope="col">Versi</th><th scope="col">Terakhir</th><th scope="col">Aksi</th></tr></thead><tbody id="instance-rows"></tbody></table></div>
-        <div id="instance-detail"></div>
-        <div class="section-heading"><h2>Perbandingan drift</h2><label for="drift-baseline">Baseline<select id="drift-baseline"></select></label></div>
-        <p id="drift-state" class="notice" role="status">Pilih Drift pada salah satu instance untuk membandingkan dengan baseline.</p>
-        <div class="table-wrap"><table><caption>Dimensi dan berkas terbatas yang dibandingkan. Status migrasi database tidak diperiksa.</caption><thead><tr><th scope="col">Dimensi / berkas</th><th scope="col">Baseline</th><th scope="col">Target</th><th scope="col">Verdict</th></tr></thead><tbody id="drift-rows"></tbody></table></div>
-        <div class="section-heading"><h2>Tambah instance</h2><span>Filesystem lokal aktif. Konektor live belum diimplementasikan.</span></div>
-        <div class="surface">
-          <label for="instance-id">Instance ID<input id="instance-id" type="text" placeholder="celms-local-2" autocomplete="off"></label>
-          <label for="instance-name">Nama<input id="instance-name" type="text" placeholder="CELMS Staging" autocomplete="off"></label>
-          <label for="instance-environment">Environment<select id="instance-environment"><option value="local">local</option><option value="staging">staging</option><option value="production">production</option></select></label>
-          <label for="instance-access">Metode akses<select id="instance-access"><option value="filesystem">filesystem</option><option value="https-health">https-health</option><option value="ssh-readonly">ssh-readonly</option><option value="agent">agent</option></select></label>
-          <label for="instance-root">Root path (filesystem)<input id="instance-root" type="text" placeholder="D:/Project/celms-prod" autocomplete="off"></label>
-          <label for="instance-url">Base URL (HTTPS)<input id="instance-url" type="text" placeholder="https://contoh.sch.id" autocomplete="off"></label>
-          <button id="instance-add" class="button" type="button">Daftarkan instance</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>CELMS Dev Center</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+    <script src="/git-monitor.js" defer></script>
+    <script src="/update-notification.js" defer></script>
+    <script src="/landing-package.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Lewati navigasi</a>
+    <div class="shell">
+      <button class="nav-backdrop" id="nav-backdrop" aria-label="Tutup navigasi" hidden></button>
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#overview"
+          ><span class="brand-mark" aria-hidden="true">C</span
+          ><span>CELMS<strong>Dev Center</strong></span></a
+        >
+        <nav aria-label="Navigasi utama" id="main-navigation">
+          <p class="nav-section">WORKSPACE</p>
+          <button type="button" data-panel="commits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5 M12 16v5 M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0" /></svg><span>Monitor commit</span></button>
+          <button type="button" data-panel="overview" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" /></svg
+            ><span>Ringkasan</span></button
+          ><button type="button" data-panel="project">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M8 3v12a4 4 0 0 0 4 4h4 M16 5a2 2 0 1 0 0 .1 M8 3a2 2 0 1 0 0 .1 M16 19a2 2 0 1 0 0 .1"
+              /></svg
+            ><span>Project & Git</span></button
+          ><button type="button" data-panel="versions">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h15l-4-4 M20 17H5l4 4 M4 7v5 M20 17v-5" /></svg
+            ><span>Lokal & hosting</span>
+          </button>
+          <p class="nav-section">PENGIRIMAN</p>
+          <button type="button" data-panel="patch">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4" /></svg
+            ><span>Patch Update</span></button
+          ><button type="button" data-panel="release">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 3 9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 16l9 5 9-5" /></svg
+            ><span>Monitor rilis</span></button
+          ><button type="button" data-panel="sync">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 8a8 8 0 0 0-14-3L3 8 M3 3v5h5 M4 16a8 8 0 0 0 14 3l3-3 M21 21v-5h-5"
+              /></svg
+            ><span>Sinkronisasi</span></button
+          ><button type="button" data-panel="instances">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 3h16v7H4z M4 14h16v7H4z M7 6h.01 M7 17h.01 M11 6h6 M11 17h6" /></svg
+            ><span>Instalasi</span>
+          </button>
+          <p class="nav-section">PERALATAN</p>
+          <button type="button" data-panel="dependencies">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 3 8 4v10l-8 4-8-4V7l8-4z M4 7l8 5 8-5 M12 12v9" /></svg
+            ><span>Dependensi</span></button
+          ><button type="button" data-panel="diagnostics">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg
+            ><span>Diagnostik</span></button
+          ><button type="button" data-panel="history">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-7 M3 3v5h5 M12 7v5l3 2" /></svg
+            ><span>Riwayat tugas</span></button
+          ><button type="button" data-panel="help">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3 M12 17h.01 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"
+              /></svg
+            ><span>Bantuan</span>
+          </button>
+        </nav>
+        <div class="sidebar-note">
+          <strong>Lingkungan pengembangan</strong>
+          <p>
+            Pantau proyek dan jalankan pemeriksaan yang tersedia. Pemeriksaan dan pembuatan paket
+            lokal. Pemasangan ke hosting tetap melalui System Update.
+          </p>
         </div>
-        <p class="privacy-note">Registry tidak menyimpan kredensial. Observasi read-only; tidak ada deployment, migrasi, atau perubahan file pada instance.</p>
-      </section>
-      <footer>Data status diperbarui setiap 30 detik. Tugas aktif dipantau setiap 2 detik.</footer>
-    </main>
-  </div>
-</div>
-<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description"><form method="dialog"><h2 id="confirm-title">Jalankan pemeriksaan?</h2><p id="confirm-description"></p><p class="muted">Output akan tersedia di Task history. Pengujian dapat memakai konfigurasi database pengujian proyek.</p><div class="dialog-actions"><button class="button secondary" value="cancel">Batal</button><button id="confirm-run" class="button" value="run">Jalankan</button></div></form></dialog>
-</body>
+        <section class="server-box" aria-label="Server lokal">
+          <h2>Server lokal</h2>
+          <p id="server-summary" class="privacy-note">Belum ada server terkelola.</p>
+          <div class="filter-row">
+            <label for="server-port"
+              >Port<input
+                id="server-port"
+                inputmode="numeric"
+                value="8000"
+                autocomplete="off" /></label
+            ><button id="server-start" class="button" type="button">Mulai</button
+            ><button id="server-stop" class="button secondary" type="button">Hentikan</button>
+          </div>
+          <p class="privacy-note">Preset artisan serve loopback. Port sibuk tidak diambil alih.</p>
+        </section>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="topbar-context">
+            <button
+              id="nav-toggle"
+              class="icon-button mobile-only"
+              type="button"
+              aria-label="Buka navigasi"
+              aria-controls="sidebar"
+              aria-expanded="false"
+            >
+              ☰</button
+            ><span class="breadcrumb">Workspace <span>/</span> <strong>CELMS</strong></span>
+          </div>
+          <div class="topbar-actions">
+            <span class="local-badge">Layanan lokal</span
+            ><button
+              id="theme-toggle"
+              class="icon-button"
+              type="button"
+              aria-label="Aktifkan tema gelap"
+              title="Ganti tema"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 13a8 8 0 0 1-9-9 8.5 8.5 0 1 0 9 9Z" />
+              </svg></button
+            ><span class="workspace-avatar" aria-label="CELMS workspace">C</span>
+          </div>
+        </header>
+        <main id="main" tabindex="-1">
+          <div class="page-heading">
+            <div>
+              <span class="page-eyebrow">DEVELOPMENT CONSOLE</span>
+              <h1 id="page-title">Ringkasan workspace</h1>
+              <p id="page-description">Periksa kondisi lingkungan sebelum mulai bekerja.</p>
+            </div>
+            <button id="refresh" class="button secondary" type="button">Perbarui data</button>
+          </div>
+          <div id="notice" class="notice" role="status" aria-live="polite">
+            Memuat kondisi proyek…
+          </div>
+          <section id="panel-overview" class="panel" aria-labelledby="page-title">
+            <div class="environment-grid">
+              <article class="environment-card">
+                <div class="card-label">
+                  <span class="environment-symbol">⌘</span><span>KODE LOKAL</span
+                  ><span class="card-dot"></span>
+                </div>
+                <h2 id="overview-local">Memeriksa workspace…</h2>
+                <p id="overview-local-detail">Membaca berkas aplikasi lokal.</p>
+                <div class="card-foot">Lingkungan pengembangan <span>LOCAL</span></div>
+              </article>
+              <article class="environment-card hosting-card">
+                <div class="card-label">
+                  <span class="environment-symbol">↗</span><span>HOSTING LIVE</span
+                  ><span class="card-dot"></span>
+                </div>
+                <h2 id="overview-hosting">Memuat versi…</h2>
+                <p id="overview-hosting-detail">Menggunakan snapshot hosting terakhir.</p>
+                <div class="card-foot">Perpustakaan sekolah <span>PRODUCTION</span></div>
+              </article>
+              <article class="environment-card">
+                <div class="card-label">
+                  <span class="environment-symbol">✓</span><span>VALIDASI KANDIDAT</span>
+                </div>
+                <h2 id="overview-tests">Belum diperiksa</h2>
+                <p id="overview-tests-detail">Hasil tes mengikuti perubahan kode.</p>
+                <div class="card-foot">
+                  <button class="text-button" data-panel="patch" type="button">
+                    Buka Patch Update <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+            <div class="sync-strip">
+              <span class="sync-indicator" id="overview-sync-indicator"></span>
+              <div>
+                <strong id="overview-sync">Membandingkan kode…</strong>
+                <p id="overview-sync-detail">
+                  Status dibandingkan dengan bukti snapshot, bukan perkiraan.
+                </p>
+              </div>
+              <button class="button secondary" data-panel="versions" type="button">
+                Lihat perbandingan <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+
+            <div class="readiness">
+              <div>
+                <span id="readiness-label" class="status-label">Menunggu pemeriksaan</span>
+                <h2 id="readiness-title">Kondisi proyek belum diketahui</h2>
+                <p id="readiness-detail">
+                  Data ditampilkan langsung dari pemeriksaan lokal, bukan estimasi.
+                </p>
+              </div>
+              <button
+                class="button"
+                type="button"
+                data-action="diagnose"
+                title="Jalankan diagnosis — periksa kondisi proyek menyeluruh: PHP CLI, extension, Composer, dan file proyek. Hasilnya muncul di Task history. Tidak mengubah kode."
+                disabled
+              >
+                Jalankan diagnosis
+              </button>
+            </div>
+            <div class="section-heading">
+              <h2>Ringkasan lingkungan</h2>
+              <span id="scanned-at">Belum dipindai</span>
+            </div>
+            <dl class="summary">
+              <div>
+                <dt>Proyek</dt>
+                <dd id="project-name">Belum tersedia</dd>
+              </div>
+              <div>
+                <dt>Branch aktif</dt>
+                <dd id="project-branch">Belum tersedia</dd>
+              </div>
+              <div>
+                <dt>Perubahan lokal</dt>
+                <dd id="project-changes">Belum tersedia</dd>
+              </div>
+              <div>
+                <dt>Workspace</dt>
+                <dd id="project-workspace" class="mono">Belum tersedia</dd>
+              </div>
+              <div>
+                <dt>Executable</dt>
+                <dd id="project-executables">Belum tersedia</dd>
+              </div>
+            </dl>
+            <div class="section-heading">
+              <h2>Aksi cepat</h2>
+              <span>Hanya perintah yang diizinkan server</span>
+            </div>
+            <div id="actions" class="actions"><p class="empty">Memuat daftar aksi…</p></div>
+            <div class="section-heading">
+              <h2>Perlu perhatian</h2>
+              <button type="button" class="text-button" data-panel="diagnostics">
+                Buka diagnostics
+              </button>
+            </div>
+            <div id="attention" class="surface"></div>
+          </section>
+          <section id="panel-commits" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading"><h2>Perubahan & riwayat Git</h2><button id="git-refresh" type="button" class="button secondary">Periksa sekarang</button></div>
+            <label for="git-repository">Repositori</label>
+            <select id="git-repository"><option value="celms">CELMS · aplikasi perpustakaan</option><option value="dev-center">Dev Center · alat pengembangan</option></select>
+            <p id="git-state" class="notice" role="status">Memuat status Git…</p>
+            <p id="git-location" class="privacy-note"></p>
+            <p class="privacy-note">Diperbarui setiap 15 detik saat halaman ini aktif. Ringkasan berasal dari status berkas dan pesan commit; hasil pengujian kode perlu ditinjau tersendiri.</p>
+            <div class="git-monitor-layout">
+              <div><div class="section-heading"><h2>Belum di-commit</h2></div><div id="git-changes" class="surface"></div>
+                <div class="surface"><label for="git-message">Usulan pesan commit · bisa disunting</label><textarea id="git-message" rows="3"></textarea><button id="git-copy" class="button secondary" type="button">Salin pesan</button><p class="privacy-note">Commit dilakukan dari terminal atau melalui permintaan kepada asisten.</p></div>
+              </div>
+              <div><div class="section-heading"><h2>12 commit terbaru</h2></div><div id="git-history" class="surface"></div><div id="git-detail" class="surface" aria-live="polite">Pilih commit untuk melihat berkas yang berubah.</div></div>
+            </div>
+          </section>
+          <section id="panel-versions" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading">
+              <h2>Perbandingan rilis CELMS</h2>
+              <button id="refresh-versions" class="button secondary" type="button">
+                Periksa versi
+              </button>
+            </div>
+            <p id="version-comparison" class="notice" role="status">
+              Pilih Periksa versi untuk membaca penanda lokal dan hosting.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Versi aplikasi, bukan versi Laravel atau bukti kesamaan file deployment.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Informasi</th>
+                    <th scope="col">Lokal</th>
+                    <th scope="col">Hosting</th>
+                  </tr>
+                </thead>
+                <tbody id="version-rows"></tbody>
+              </table>
+            </div>
+            <p id="version-detail" class="privacy-note">
+              Hosting: https://perpus.smanegeri1nguntoronadi.sch.id/ · Pemeriksaan hanya-baca, tanpa
+              login atau deployment.
+            </p>
+            <p class="privacy-note">
+              Hosting perlu menyediakan X-CELMS-Version, X-CELMS-Build, dan X-CELMS-Release-Date
+              agar versi rilis dapat dibaca otomatis. Default kode lokal dapat berbeda dari runtime
+              karena APP_VERSION, APP_BUILD, atau cache konfigurasi. Tidak ada isi .env yang dibaca.
+            </p>
+          </section>
+          <section id="panel-release" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading">
+              <h2>Status rilis CELMS</h2>
+              <button id="refresh-release" class="button secondary" type="button">
+                Periksa rilis
+              </button>
+            </div>
+            <p id="release-freshness" class="notice" role="status">
+              Snapshot: belum ada · pemeriksaan terakhir: belum ada · koneksi: UNKNOWN
+            </p>
+            <p id="release-state" class="notice" role="status">
+              Pilih Periksa rilis untuk membaca manifest, build lokal, dan penanda live.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Manifest approved, build lokal, dan versi live. Identitas live tanpa header
+                  bertanda tangan selalu UNVERIFIED.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Nilai</th>
+                  </tr>
+                </thead>
+                <tbody id="release-rows"></tbody>
+              </table>
+            </div>
+            <div class="section-heading">
+              <h2>Dimensi perbandingan</h2>
+              <span id="release-checked-at">Belum diperiksa</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Setiap dimensi hanya MATCH bila dua sisi punya bukti. Tanpa bukti, verdict
+                  UNKNOWN.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Dimensi</th>
+                    <th scope="col">Manifest</th>
+                    <th scope="col">Aktual</th>
+                    <th scope="col">Verdict</th>
+                  </tr>
+                </thead>
+                <tbody id="release-dimensions"></tbody>
+              </table>
+            </div>
+            <p id="release-detail" class="privacy-note">
+              Read-only: tidak ada deploy, tulis berkas live, migrasi, restart, atau perubahan
+              sistem lisensi.
+            </p>
+            <p id="release-connection" class="privacy-note">
+              Konektor cPanel/MCP: belum diperiksa.
+            </p>
+            <div class="section-heading">
+              <h2>Release Identity V2</h2>
+              <span id="identity-checked-at">Belum diperiksa</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Tersedia vs lokal vs live. VERIFIED hanya bila bukti independen mencukupi; selain
+                  itu UNVERIFIED.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Pertanyaan</th>
+                    <th scope="col">Jawaban</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Bukti</th>
+                  </tr>
+                </thead>
+                <tbody id="identity-rows"></tbody>
+              </table>
+            </div>
+            <p id="identity-detail" class="privacy-note">
+              Read-only. Tidak ada upload manifest, deploy, sinkronisasi berkas, atau perubahan
+              live.
+            </p>
+          </section>
+          <section id="panel-sync" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading">
+              <h2>Status sinkronisasi production</h2>
+              <button id="refresh-sync" class="button secondary" type="button">
+                Periksa status
+              </button>
+            </div>
+            <p id="sync-state" class="notice" role="status">
+              Pilih Periksa status untuk membaca observasi sinkronisasi terakhir.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Status unduhan, salinan lokal, dan provenance observasi. Read-only.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Nilai</th>
+                  </tr>
+                </thead>
+                <tbody id="sync-rows"></tbody>
+              </table>
+            </div>
+            <p id="sync-detail" class="privacy-note">
+              Observasi read-only dari Hermes. Dashboard tidak menyimpan kredensial, tidak mengunduh
+              otomatis, dan tidak menyentuh database production.
+            </p>
+          </section>
+          <section id="panel-patch" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading">
+              <div>
+                <h2>Pembaruan berikutnya</h2>
+                <button id="landing-jump" type="button" class="button secondary">Paket konten beranda ↓</button>
+                <p class="muted">Buat paket perubahan yang siap diunggah ke hosting.</p>
+              </div>
+              <div class="button-group">
+                <button id="patch-capture" class="button secondary" type="button">
+                  Ambil snapshot hosting</button
+                ><button id="patch-refresh" class="button secondary" type="button">
+                  Muat acuan
+                </button>
+              </div>
+            </div>
+            <ol class="patch-steps">
+              <li><span>01</span>Pilih acuan</li>
+              <li><span>02</span>Periksa perubahan</li>
+              <li><span>03</span>Validasi kode</li>
+              <li><span>04</span>Unduh ZIP</li>
+            </ol>
+            <p id="patch-status" class="context-line" role="status">Memuat kesiapan patch…</p>
+            <div class="surface form-grid">
+              <label>Baseline<select id="patch-baseline"></select></label>
+              <label
+                >Versi tujuan<input id="patch-version" placeholder="1.1.1" autocomplete="off"
+              /></label>
+              <label class="span-full"
+                >Deskripsi pembaruan<textarea
+                  id="patch-description"
+                  rows="3"
+                  placeholder="Jelaskan perubahan yang disertakan…"
+                  maxlength="2000"
+                ></textarea>
+              </label>
+              <div class="form-actions">
+                <button id="patch-inspect" class="button secondary" type="button">
+                  Periksa perubahan
+                </button>
+                <button id="patch-validate" class="button secondary" type="button">
+                  Validasi kandidat (tes)
+                </button>
+                <button id="patch-build" class="button" type="button" disabled>Buat ZIP</button>
+              </div>
+              <p class="privacy-note">Validasi menyiapkan dan menyalakan MySQL tes otomatis di port 13308. Skema dibuat pada penggunaan pertama; database dan storage tes terpisah dari aplikasi utama.</p>
+            </div>
+            <p id="patch-result" class="notice" role="status" hidden></p>
+            <p id="patch-db-warning" class="notice warning" role="status" hidden></p>
+            <ul id="patch-files" class="plain-list surface"></ul>
+            <div class="section-heading"><h2>Riwayat paket update</h2></div>
+            <ul id="patch-packages" class="plain-list surface"></ul>
+            <div class="surface" id="landing-package-card">
+              <div class="section-heading"><div><h2>Konten beranda · database</h2><p class="muted">Buat ZIP teks, berita, galeri, menu, informasi publik, dan media terkait.</p></div></div>
+              <p class="privacy-note">Pada hosting, pasang patch kode terbaru terlebih dahulu agar menu System Update → Pembaruan konten beranda tersedia. Setelah ZIP diunggah, CELMS menampilkan preview dan membuat backup sebelum menerapkan perubahan.</p>
+              <label for="landing-description">Catatan perubahan konten</label><textarea id="landing-description" rows="3" maxlength="1000" placeholder="Contoh: berita kegiatan literasi dan jam layanan terbaru"></textarea>
+              <div class="form-actions"><button id="landing-build" type="button" class="button">Buat ZIP konten beranda</button><button id="landing-refresh" type="button" class="button secondary">Perbarui daftar</button></div>
+              <p id="landing-job" class="notice" role="status">Memeriksa paket konten…</p>
+              <ul id="landing-packages" class="plain-list"></ul>
+            </div>
+            <details class="surface">
+              <summary>Daftarkan snapshot baseline</summary>
+              <p id="patch-import-help"></p>
+              <div class="form-grid">
+                <label
+                  >ID baseline<input id="patch-base-id" placeholder="hosting-20261102"
+                /></label>
+                <label
+                  >Folder snapshot aplikasi<input
+                    id="patch-base-source"
+                    placeholder="Folder application di dalam direktori rilis"
+                /></label>
+                <label>Versi baseline<input id="patch-base-version" placeholder="1.1.0" /></label>
+                <button id="patch-base-import" class="button secondary" type="button">
+                  Simpan baseline
+                </button>
+              </div>
+            </details>
+            <p class="privacy-note">
+              Upload ZIP melalui System Update di hosting setelah memeriksa kompatibilitas updater
+              dan public key. Snapshot manual belum membuktikan kondisi hosting terbaru. ZIP hanya
+              membawa file migrasi Laravel baru, bukan dump database, .env, atau cover unggahan.
+              Migrasi membutuhkan backup database hosting terverifikasi sebelum dipasang. Baseline
+              tidak berubah saat ZIP dibuat.
+            </p>
+          </section>
+          <section id="panel-project" class="panel" aria-labelledby="page-title" hidden>
+            <div class="surface">
+              <h2>Repositori lokal</h2>
+              <dl class="details">
+                <dt>Nama proyek</dt>
+                <dd id="git-name">Belum tersedia</dd>
+                <dt>Lokasi</dt>
+                <dd id="git-path" class="mono">Belum tersedia</dd>
+                <dt>Branch</dt>
+                <dd id="git-branch">Belum tersedia</dd>
+              </dl>
+            </div>
+            <div class="section-heading"><h2>Perubahan working tree</h2></div>
+            <ul id="changes" class="plain-list surface"></ul>
+          </section>
+          <section id="panel-dependencies" class="panel" aria-labelledby="page-title" hidden>
+            <div class="filter-row">
+              <label for="dependency-search"
+                >Cari dependensi<input
+                  id="dependency-search"
+                  type="search"
+                  placeholder="Nama, versi, atau scope"
+                  autocomplete="off" /></label
+              ><span id="dependency-count" role="status"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">
+                  Dependensi yang terdeteksi
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Paket</th>
+                    <th scope="col">Versi</th>
+                    <th scope="col">Scope</th>
+                  </tr>
+                </thead>
+                <tbody id="dependencies"></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="panel-diagnostics" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading"><h2>Pemeriksaan proyek</h2></div>
+            <div id="checks" class="surface"></div>
+            <div class="section-heading"><h2>Runtime &amp; alat lokal</h2></div>
+            <div id="runtime" class="surface"></div>
+            <p class="privacy-note">
+              Log mentah sengaja disembunyikan demi privasi. Hanya hasil pemeriksaan dan output
+              tugas yang ditampilkan.
+            </p>
+            <div class="section-heading"><h2>Output tugas terbaru</h2></div>
+            <div id="latest-output"></div>
+          </section>
+          <section id="panel-history" class="panel" aria-labelledby="page-title" hidden>
+            <p class="privacy-note">
+              Tugas baru disimpan secara lokal setelah pembaruan ini. Riwayat sesi lama yang hanya
+              berada di memori tidak dapat dipulihkan. Status terinterupsi tidak membuktikan proses
+              lama sudah berhenti.
+            </p>
+            <div id="job-history"></div>
+            <div class="section-heading">
+              <h2>Catatan aktivitas</h2>
+              <button id="refresh-audit" class="button secondary" type="button">
+                Muat aktivitas
+              </button>
+            </div>
+            <p id="audit-state" role="status">
+              Catatan mulai, selesai, dan pemulihan tugas. Bukan audit tahan manipulasi.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Waktu</th>
+                    <th scope="col">Tugas</th>
+                    <th scope="col">Peristiwa</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-rows"></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="panel-instances" class="panel" aria-labelledby="page-title" hidden>
+            <div class="section-heading">
+              <h2>Registry instance CELMS</h2>
+              <button id="refresh-instances" class="button secondary" type="button">
+                Muat instances
+              </button>
+            </div>
+            <p id="instances-state" class="notice" role="status">
+              Pilih Muat instances untuk membaca registry lokal.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Status observasi berasal dari pemeriksaan nyata. Instance tanpa observasi ditandai
+                  unknown, bukan sehat.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Instance</th>
+                    <th scope="col">Environment</th>
+                    <th scope="col">Akses</th>
+                    <th scope="col">Observasi</th>
+                    <th scope="col">Koneksi</th>
+                    <th scope="col">Versi</th>
+                    <th scope="col">Terakhir</th>
+                    <th scope="col">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="instance-rows"></tbody>
+              </table>
+            </div>
+            <div id="instance-detail"></div>
+            <div class="section-heading">
+              <h2>Perbandingan drift</h2>
+              <label for="drift-baseline">Baseline<select id="drift-baseline"></select></label>
+            </div>
+            <p id="drift-state" class="notice" role="status">
+              Pilih Drift pada salah satu instance untuk membandingkan dengan baseline.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption>
+                  Dimensi dan berkas terbatas yang dibandingkan. Status migrasi database tidak
+                  diperiksa.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Dimensi / berkas</th>
+                    <th scope="col">Baseline</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Verdict</th>
+                  </tr>
+                </thead>
+                <tbody id="drift-rows"></tbody>
+              </table>
+            </div>
+            <div class="section-heading">
+              <h2>Tambah instance</h2>
+              <span>Filesystem lokal aktif. Konektor live belum diimplementasikan.</span>
+            </div>
+            <div class="surface form-grid">
+              <label for="instance-id"
+                >Instance ID<input
+                  id="instance-id"
+                  type="text"
+                  placeholder="celms-local-2"
+                  autocomplete="off"
+              /></label>
+              <label for="instance-name"
+                >Nama<input
+                  id="instance-name"
+                  type="text"
+                  placeholder="CELMS Staging"
+                  autocomplete="off"
+              /></label>
+              <label for="instance-environment"
+                >Environment<select id="instance-environment">
+                  <option value="local">local</option>
+                  <option value="staging">staging</option>
+                  <option value="production">production</option>
+                </select></label
+              >
+              <label for="instance-access"
+                >Metode akses<select id="instance-access">
+                  <option value="filesystem">filesystem</option>
+                  <option value="https-health">https-health</option>
+                  <option value="ssh-readonly">ssh-readonly</option>
+                  <option value="agent">agent</option>
+                </select></label
+              >
+              <label for="instance-root"
+                >Root path (filesystem)<input
+                  id="instance-root"
+                  type="text"
+                  placeholder="D:/Project/celms-prod"
+                  autocomplete="off"
+              /></label>
+              <label for="instance-url"
+                >Base URL (HTTPS)<input
+                  id="instance-url"
+                  type="text"
+                  placeholder="https://contoh.sch.id"
+                  autocomplete="off"
+              /></label>
+              <div class="form-actions">
+                <button id="instance-add" class="button" type="button">Daftarkan instance</button>
+              </div>
+            </div>
+            <p class="privacy-note">
+              Registry tidak menyimpan kredensial. Observasi read-only; tidak ada deployment,
+              migrasi, atau perubahan file pada instance.
+            </p>
+          </section>
+          <section id="panel-help" class="panel" aria-labelledby="page-title" hidden>
+            <div id="help-content" class="help">
+              <p class="empty">Panduan dimuat otomatis saat panel Bantuan dibuka.</p>
+            </div>
+          </section>
+          <footer>
+            <span>CELMS <strong>Dev Center</strong></span
+            ><span>Pemeriksaan lokal · diperbarui setiap 30 detik</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <dialog
+      id="confirm-dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-description"
+    >
+      <form method="dialog">
+        <h2 id="confirm-title">Jalankan pemeriksaan?</h2>
+        <p id="confirm-description"></p>
+        <p class="muted">
+          Output akan tersedia di Task history. Pengujian dapat memakai konfigurasi database
+          pengujian proyek.
+        </p>
+        <div class="dialog-actions">
+          <button class="button secondary" value="cancel">Batal</button
+          ><button id="confirm-run" class="button" value="run">Jalankan</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
 </html>

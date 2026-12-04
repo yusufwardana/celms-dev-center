@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-10-31T17:03:39.881Z",
+  "observedAt": "2026-12-04T14:32:12.569Z",
   "source": "cPanel UAPI token read-only (Fileman + DomainInfo)",
   "host": "https://admin.websitesekolah1.my.id:2083",
   "account": "sma1nguntoronadi",
@@ -9,8 +9,8 @@
   "files": [
     {
       "path": "composer.json",
-      "bytes": 3055,
-      "sha256": "f918b6e5e345bd61f3ae1f9617517b939e27c5fcbfb6a8758f4d50d7b884c792",
+      "bytes": 3078,
+      "sha256": "ce79c96c1800b1b377dbc0b018626a37a21a10a2bebaadfe1bd765d12f9cb488",
       "encoding": "utf8",
       "charset": "utf-8"
     },
@@ -30,15 +30,15 @@
     },
     {
       "path": "public/index.php",
-      "bytes": 563,
-      "sha256": "e620ff0f53d6b47b5fbcd8b0df3ee03af26bf5b012c99d98dd77d70f2bb13b74",
+      "bytes": 543,
+      "sha256": "eba77cba39695b6bd091fe5211d481f7ebb2ce2d8d26230b5a609465d0a4aff9",
       "encoding": "utf8",
       "charset": "utf-8"
     },
     {
       "path": "routes/web.php",
-      "bytes": 5781,
-      "sha256": "b25a4ea1c060a6274dda756c7db1b0961836b6ccde1d481a39a14b13f3edc235",
+      "bytes": 6094,
+      "sha256": "bc58b3f814ccb6b7a1c738056ea8fe6f9fe0f864d643953df06578759c590045",
       "encoding": "utf8",
       "charset": "utf-8"
     }
